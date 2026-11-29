@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 更新持久化仓库；保留未提交改动，冲突时停止，不使用强制检出或清理。
+# 让持久化运行目录与部署提交一致；清理前备份在线文件改动。
 set -euo pipefail
 
 repository="${RUNTIME_REPOSITORY:-https://github.com/songhuangcn/devcontainer.git}"
@@ -32,19 +32,19 @@ if [ "$(git -C "${directory}" rev-parse --show-toplevel)" != "${directory}" ] ||
 fi
 
 git -C "${directory}" fetch --no-tags origin "${revision}"
-target="$(git -C "${directory}" rev-parse FETCH_HEAD)"
+target="$(git -C "${directory}" rev-parse --verify 'FETCH_HEAD^{commit}')"
 current="$(git -C "${directory}" rev-parse --verify HEAD 2>/dev/null || true)"
-deployed="$(git -C "${directory}" rev-parse --verify refs/workspace/deployed 2>/dev/null || true)"
-# 保存旧 HEAD 的引用，避免用户在 detached HEAD 上提交的内容变成不可达对象。
+changes="$(git -C "${directory}" status --porcelain --untracked-files=all --ignored)"
+if [ -n "${changes}" ]; then
+  backup="$(mktemp -d -- "${directory}.backup.XXXXXXXX")"
+  cp -a -- "${directory}" "${backup}/checkout"
+  printf 'Preserved runtime checkout with local changes at %s\n' "${backup}/checkout"
+fi
+
+# 保留 detached HEAD 上的本地提交，但不要求部署提交包含它们。
 if [ -n "${current}" ] && [ "${current}" != "${target}" ]; then
   git -C "${directory}" update-ref "refs/workspace/saved-heads/${current}" "${current}"
-  if [ "${current}" != "${deployed}" ] && ! git -C "${directory}" merge-base --is-ancestor "${current}" "${target}"; then
-    printf 'Runtime has local commits not included in the target revision. Push or integrate them before retrying; the working tree was left unchanged: %s\n' "${directory}" >&2
-    exit 1
-  fi
 fi
-if ! git -C "${directory}" checkout --detach --no-overwrite-ignore "${target}"; then
-  printf 'Runtime update stopped. Local changes were preserved in %s; resolve checkout conflicts before retrying.\n' "${directory}" >&2
-  exit 1
-fi
+git -C "${directory}" checkout --force --detach "${target}"
+git -C "${directory}" clean -ffdx
 git -C "${directory}" update-ref refs/workspace/deployed "${target}"

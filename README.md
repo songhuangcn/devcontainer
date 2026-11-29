@@ -10,7 +10,7 @@
 - `scripts/setup.sh`：检查手动配置的 `.env`，准备持久化 home 目录 `./data`。
 - `scripts/entrypoint.sh`：从 `/etc/skel` 补齐缺失的默认用户文件，然后执行容器命令。
 - `scripts/start.sh`：将用户配置、指令和 skills 链接到可写仓库，再执行应用命令；无参数时只准备配置。
-- `scripts/sync-runtime.sh`：生产 Pod 启动前更新持久化仓库，保留本地修改，遇到冲突停止。
+- `scripts/sync-runtime.sh`：发布前将持久化运行目录恢复为指定 Git 提交，清理前备份在线改动。
 - `scripts/install.sh`：容器启动后安装 mise、`config/mise.toml` 中的工具、Python 依赖、Multica 和 Autoteam 启动器。
 - `tests/`：运行时回归、真实安装验证和 agent CLI 冒烟测试。
 - `config/`、`agents/`：纳入版本控制的工具配置、用户指令和 skills。
@@ -175,7 +175,7 @@ VS Code 可以继续通过 `devcontainer.json` 快速打开工作区。这个文
 - **待办（2026-09-20 之后）**：旧的 `home-data-pvc`（8Gi）在切到整挂 home 时原封不动留着当退路，新卷跑稳几周后从 `deploy/pvc.yaml` 删掉并 `kubectl delete pvc home-data-pvc`。顺带还有一个更早遗留的 `openclaw-data-pvc` 可以一起回收。
 - 配置：工具配置直接来自持久化仓库，通过与 Compose 相同的用户软链读写。`runtime-config` ConfigMap 仅供部署准备使用；其版本化名称写入应用 Pod 模板，确保新提交触发 rollout。
 - 运行时仓库：每次发布先通过临时 `runtime-setup` Pod，把指定提交检出到 `workspace-pvc` 中的 `/workspace/.devcontainer`；准备成功才更新应用 Deployment。普通 Pod 重建直接读取卷里的工作区，不拉 Git、不切提交。CI 使用本次提交的完整 SHA；手工部署默认使用本地 HEAD，也可以通过 `RUNTIME_REVISION` 指定已推送的完整 SHA。
-- 仓库更新：已有非仓库目录或不同来源的仓库不会被接管。非强制 Git checkout 保留不冲突的在线改动；有冲突或未集成的本地提交时，准备失败，不替换应用 Pod，也不清理或隐式 stash。旧 HEAD 通过 `refs/workspace/saved-heads/<完整 SHA>` 保留。云端目录仍可写：工具热加载的配置可能立即生效；启动脚本、安装版本和镜像等改动不一定立即生效，正式发布应提交并推送，由 CI 更新。排查冲突后重试 `make deploy.apply`。
+- 仓库更新：每次发布（包括重复部署同一 SHA）都以指定提交为准，覆盖已跟踪文件的在线改动，并清理运行目录内的未跟踪和忽略文件。清理前，如有文件改动，会把仓库备份到同一 PVC 上的 `/workspace/.devcontainer.backup.<随机后缀>/checkout`，路径见部署日志；旧 HEAD 通过 `refs/workspace/saved-heads/<完整 SHA>` 保留。备份不会自动清理，请按需回收空间。已有非仓库目录或不同来源的仓库不会被接管，其他工作区和数据卷不受清理影响。需要保留的修改应在独立 worktree 中提交并推送，由 CI 发布。
 - 目录和工具：临时准备 Pod 初始化工作区目录；应用的 `setup` initContainer 准备用户配置目录，不递归修改权限。`install-tools` 执行卷里的 `scripts/install.sh` 安装工具，再启动应用。准备阶段最长 5 分钟，应用 rollout 最长 20 分钟。
 - 工具解析：应用通过 `mise exec` 获取真实 provider PATH，避免 Multica 把 Codex 等误启动成 mise task runner；用 `make agent-cli.smoke` 在空白目录复验。
 - 用户文件初始化：所有应用容器只写 `args:`，不写会覆盖 ENTRYPOINT 的 `command:`。镜像的 `entrypoint.sh` 从 `/etc/skel` 补齐默认用户文件，运行时的 `start.sh` 准备配置与指令链接，再执行应用命令；修改链接逻辑不需要重建镜像。
