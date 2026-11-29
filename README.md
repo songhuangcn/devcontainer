@@ -148,7 +148,7 @@ make agent-cli.smoke
 测试脚本集中在 `tests/`，功能脚本保留在 `scripts/`：
 
 ```bash
-make check          # ShellCheck（含 tests）、Dockerfile、Compose、Kustomize 和运行时回归
+make check          # ShellCheck、Dockerfile、Compose、Kustomize 和本机架构容器内的运行时回归
 make test           # 临时 home 和命令替身，不下载工具、不接触真实 data
 make install.test   # 一次性容器内联网安装并验证工具、配置写回和用户链接
 make agent-cli.smoke  # 在 multica 容器内验证已安装的 agent CLI
