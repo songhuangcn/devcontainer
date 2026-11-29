@@ -114,7 +114,7 @@ Web 界面偏好保存在当前站点的浏览器本地存储中，不支持通�
 - **Tab layout**：选择 **Inbox**。
 - **Language**：选择 **English**，不跟随浏览器语言。
 
-也可以在已打开的 OpenCode Web 页面的开发者工具 Console 中执行 `config/opencode-web-settings.js` 的完整内容，一次性合并这三个选项并刷新页面，保留其他偏好。脚本使用 V2.3.2 的客户端存储格式，不会由容器自动执行；不同域名、浏览器或浏览器配置文件需要分别设置，升级客户端后应先核对存储格式。
+也可以在已打开的 OpenCode Web 页面的开发者工具 Console 中执行 `config/opencode-web-settings.js` 的完整内容，一次性合并这三个选项并刷新页面，保留其他偏好。脚本使用 V2.4.2 的客户端存储格式，不会由容器自动执行；不同域名、浏览器或浏览器配置文件需要分别设置，升级客户端后应先核对存储格式。
 
 `install.sh` 安装的是 OpenCode 2.x。2.x 只发布到 npm 的 `@opencode/cli`（GitHub 上只有 tag 没有 release），所以 `config/mise.toml` 里写的是 `"npm:@opencode/cli"`，不是 mise 内置的 `opencode`（后者走 GitHub release，只能装到 1.x）。这个包靠 postinstall 从平台包里拷出真正的二进制，而 mise 默认不跑依赖的安装脚本，所以要用 `allow_builds` 放行，否则装出来的 `opencode` 一运行就报 postinstall 没执行。
 
@@ -128,7 +128,7 @@ Web 界面偏好保存在当前站点的浏览器本地存储中，不支持通�
 
 ## Multica daemon
 
-`install.sh` 从 Multica 官方 release 安装固定 CLI 版本（当前为 0.11.1），并校验 checksums.txt；daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
+`install.sh` 从 Multica 官方 release 安装固定 CLI 版本（当前为 0.13.0），并校验 checksums.txt；后台升级只用于临时验证，重新部署会恢复仓库锁定的版本。Daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
 
 登录态保存在 `./data/.multica`，任务目录保存在 `./data/multica_workspaces`。`docker-compose.yml` 固定了官方支持的 `MULTICA_DAEMON_ID`（复用已有 agent 绑定的 runtime 身份）以及所有应用容器的 `hostname: devcontainer-local`（避免容器重建后显示随机 hostname）。Multica 的 device name 不单独设置——`MULTICA_DAEMON_DEVICE_NAME` 未配置时会读容器 hostname 当默认值，固定 hostname 后自然拿到 `devcontainer-local`。只有部署完全独立的另一套本地实例时才需要在 `.env` 中把 `MULTICA_DAEMON_ID` 覆盖成新的 UUID。常用命令：
 
