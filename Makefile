@@ -18,7 +18,13 @@ check: ## 脚本/Dockerfile 检查、Compose/Kustomize 校验、运行时脚本�
 	done
 	WORKSPACE_COMPOSE_ENV_FILE=.env.sample $(COMPOSE) --env-file .env.sample config -q
 	docker run --rm -i $(HADOLINT_IMAGE) hadolint --failure-threshold error - < Dockerfile
-	$(MAKE) test
+	@# 发布镜像只有 ARM64；PR 检查使用与当前 Docker runner 同架构的镜像。
+	@if [[ -n "$${IMAGE_NAME:-}" ]]; then \
+		$(MAKE) test; \
+	else \
+		docker build -t workspace-devcontainer-check:local .; \
+		IMAGE_NAME=workspace-devcontainer-check IMAGE_TAG=local $(MAKE) test; \
+	fi
 	$(MAKE) deploy.config > /dev/null
 
 .PHONY: deploy

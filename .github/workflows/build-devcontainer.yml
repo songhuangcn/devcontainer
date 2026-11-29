@@ -112,6 +112,31 @@ jobs:
           make deploy.apply
 
       - name: Verify deployment
+        env:
+          RUNTIME_REVISION: ${{ github.sha }}
         run: |
           kubectl get pods -n devcontainer
           kubectl get svc -n devcontainer
+          kubectl exec -i -n devcontainer deployment/app -c multica -- \
+            bash -lc 'export MISE_AUTO_INSTALL=0; exec mise exec -- bash -s' <<'SH'
+          set -euo pipefail
+          root=/workspace/.devcontainer
+          daemon_pid="$(pgrep -xo multica)"
+          test "/proc/${daemon_pid}/exe" -ef "$HOME/.local/bin/multica"
+          "/proc/${daemon_pid}/exe" version
+          "$HOME/.local/bin/multica" daemon status --output json >/dev/null
+          for tool in gh uv; do
+            test "$(command -v "$tool")" -ef "$(mise which "$tool")"
+            "$tool" --version
+          done
+          docker version --format 'Docker server: {{.Server.Version}}'
+          bash "$root/tests/smoke-agent-cli-launchers.sh"
+          SH
+          deployed_revision="$(kubectl exec -n devcontainer deployment/app -c opencode -- \
+            git -C /workspace/.devcontainer rev-parse HEAD)"
+          test "$deployed_revision" = "$RUNTIME_REVISION"
+          kubectl exec -i -n devcontainer deployment/app -c opencode -- bash -eu -s <<'SH'
+          curl --fail --silent --show-error --max-time 15 \
+            --user "opencode:${OPENCODE_SERVER_PASSWORD:?}" \
+            http://127.0.0.1:4096/api/info >/dev/null
+          SH
