@@ -118,11 +118,11 @@ spec:
           failureThreshold: 3
         resources:
           requests:
-            memory: "512Mi"
-            cpu: "250m"
+            memory: "1Gi"
+            cpu: "500m"
           limits:
-            memory: "2Gi"
-            cpu: "1"
+            memory: "6Gi"
+            cpu: "2"
       - <<: *app-base
         name: multica
         # 同上，不要加 command。
@@ -133,6 +133,9 @@ spec:
         # Pod 名会随滚动更新变化；固定 daemon 身份才能复用已绑定 agent 的 runtime。
         - name: MULTICA_DAEMON_ID
           value: 019fff1d-364f-7279-83a7-d79613c153ac
+        # Agent 进程与 daemon 共用容器资源，限制同时执行的任务数。
+        - name: MULTICA_DAEMON_MAX_CONCURRENT_TASKS
+          value: "2"
         livenessProbe:
           exec:
             command: ["/home/ubuntu/.local/bin/multica", "daemon", "status", "--output", "json"]
@@ -142,11 +145,11 @@ spec:
           failureThreshold: 3
         resources:
           requests:
-            memory: "128Mi"
-            cpu: "50m"
+            memory: "2Gi"
+            cpu: "500m"
           limits:
-            memory: "1Gi"
-            cpu: "1"
+            memory: "8Gi"
+            cpu: "2"
       # Docker-in-Docker sidecar：与应用容器共享同一个 Pod network namespace，
       # opencode 和 multica 通过 DOCKER_HOST=tcp://localhost:2375 连接
       - name: dind
@@ -158,11 +161,11 @@ spec:
           value: ""
         resources:
           requests:
-            memory: "256Mi"
-            cpu: "100m"
+            memory: "1Gi"
+            cpu: "500m"
           limits:
-            memory: "2Gi"
-            cpu: "1"
+            memory: "6Gi"
+            cpu: "2"
         volumeMounts:
         - name: docker-data
           mountPath: /var/lib/docker
