@@ -205,7 +205,7 @@ case "$1" in
 esac
 SH
 tar -czf "${TEST_FIXTURES}/multica.tar.gz" -C "${TEST_FIXTURES}" multica
-for tool in codex claude opencode docker-compose; do
+for tool in codex claude opencode agy docker-compose; do
   printf '#!/bin/sh\nprintf "test-cli 1.0\\n"\n' > "${TEST_BIN}/${tool}"
 done
 chmod +x "${TEST_BIN}"/*

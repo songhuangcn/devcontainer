@@ -2,7 +2,7 @@
 # 在空白目录验证 provider 解析和版本命令，需由 mise exec 提供真实工具 PATH。
 set -euo pipefail
 
-tools=(codex claude opencode)
+tools=(codex claude opencode agy)
 mise_path="$(readlink -f "$(command -v mise)")"
 smoke_dir="$(mktemp -d)"
 trap 'rmdir "${smoke_dir}"' EXIT

@@ -116,15 +116,29 @@ Web 界面偏好保存在当前站点的浏览器本地存储中，不支持通�
 
 也可以在已打开的 OpenCode Web 页面的开发者工具 Console 中执行 `config/opencode-web-settings.js` 的完整内容，一次性合并这三个选项并刷新页面，保留其他偏好。脚本使用 V2.4.2 的客户端存储格式，不会由容器自动执行；不同域名、浏览器或浏览器配置文件需要分别设置，升级客户端后应先核对存储格式。
 
-`install.sh` 安装的是 OpenCode 2.x。2.x 只发布到 npm 的 `@opencode/cli`（GitHub 上只有 tag 没有 release），所以 `config/mise.toml` 里写的是 `"npm:@opencode/cli"`，不是 mise 内置的 `opencode`（后者走 GitHub release，只能装到 1.x）。这个包靠 postinstall 从平台包里拷出真正的二进制，而 mise 默认不跑依赖的安装脚本，所以要用 `allow_builds` 放行，否则装出来的 `opencode` 一运行就报 postinstall 没执行。
+`config/mise.toml` 显式使用 `npm:@opencode/cli` 安装 OpenCode 2.x，避免旧版 mise 的 `opencode` 别名解析到 1.x。`allow_builds` 放行该包的 postinstall，以便从平台包中复制可执行文件。
 
 和 1.x 不同、影响这个仓库的几点：
 
 - **Web UI**：`opencode web` 没了，改由 `opencode serve` 同时提供 API 和 Web UI。`serve` 必须带密码，读 `OPENCODE_PASSWORD`，旧名 `OPENCODE_SERVER_PASSWORD` 仍然认；都没配时每次启动随机生成一个。Web UI 的页面本身不设防，打开后在自带的登录页里输密码；所有 API（包括 `/api/info`）都要 Basic Auth（用户名固定 `opencode`），原来的 `/global/health` 也不存在了，所以 compose 健康检查带着 `.env` 里的密码打 `/api/info`，k8s 探针继续用 `tcpSocket`。
 - **关掉常驻后台服务**：2.x 的 `opencode run`、TUI 等命令默认连一个常驻后台服务（`opencode serve --service`，监听 `127.0.0.1:49374`），找不到就拉起一个，靠 `~/.local/state/opencode/service.json` 发现彼此。这里两个应用容器共享同一个 home 和同一个 `opencode.db`，这套机制会出两个问题：compose 下各容器网络隔离，A 容器注册的 `127.0.0.1` 在 B 容器里连不上，B 会另起一个并覆盖注册文件，A 的服务发现自己被替换就退出，正在跑的 Multica 任务跟着断掉；后台服务启动时还会把库里「执行中但不属于自己」的会话当成崩溃遗留接着跑，而它分不出这些会话其实正在 `opencode` 容器的 `serve` 里跑着。所以 `config/opencode-service.json` 写了 `{"disabled": true}`，链接到 `~/.config/opencode/service.json`：每次 `opencode run`/TUI 都自带一个私有子进程服务器，进程模型和 1.x 一样，也不会去接管别的会话。代价是每次 `run` 多一次服务器启动（实测约 0.4 秒），且不能使用依赖共享后台服务的配对功能。此配置可写，但应保持后台服务禁用，避免共享 home 的服务发现冲突。
 - **会话数据**：2.x 和 1.x 共用 `~/.local/share/opencode/opencode.db`，首次启动会在后台把 1.x 的会话迁移到同一个库里的新表，旧表保留（本地 2.3G、511 个会话的库约 15 秒迁完，期间 Web UI 可用）。升级前先停容器再备份 `data/.local/share/opencode/opencode.db*`（包括 WAL 文件），回退时用得上。
-- **配置**：`config/opencode.jsonc` 使用原生 V2 的 `permissions`、`agents.title.model` 和 `policies`，并保留定时任务开关。
+- **配置**：`config/opencode.jsonc` 使用原生 V2 的 `permissions`、`agents.title.model` 和 `policies`。定时任务默认启用。
 - **Multica**：内置的 OpenCode 2.x runtime 默认通过 ACP 启动会话，并通过 ACP 传入 Multica 管理的 MCP server，不向任务目录写入凭据。若使用 `opencode run` 模式，Multica 仍会拒绝带有这类 MCP server 的任务，以免把凭据写入可能被提交的工作目录。
+
+### Antigravity
+
+`make setup` / `make install` 按 `config/mise.toml` 安装指定版本的 Google 官方 `agy`。OpenCode 通过 ACP 连接 `agy`，供应商显示为 **Antigravity CLI (ACP)**。
+
+在 OpenCode 的 `/connect` 中选择 **Antigravity CLI (ACP)**，可以使用 **Gemini API key** 或 **Vertex AI / Agent Platform**。如果使用已有的个人 Antigravity 登录态，先从仓库目录发起**容器内**登录：
+
+```bash
+docker compose exec opencode bash -lc 'exec mise exec -- agy acp --login'
+```
+
+按 `agy` 的终端提示完成 Google 授权，再在同一供应商下选择 **Google login (personal account, via agy)**。如果请求提示 **Verification Required**，在 Google 页面完成账号验证。
+
+连接后，从 `/models` 选择 `google-agy-acp/` 下当前可用的模型。Compose 的 `opencode` 和 `multica` 服务共享 `./data`；Multica 使用 `devcontainer-local` 上的 OpenCode runtime 时可复用该连接，填写带 `google-agy-acp/` 前缀的完整模型 ID。
 
 ## Multica daemon
 
