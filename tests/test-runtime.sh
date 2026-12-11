@@ -86,16 +86,16 @@ test "${rc}" = 23
 
 # 使用隔离仓库测试配置迁移、双向写回和源文件的原子替换。
 runtime="${root}/runtime"
-mkdir -p "${runtime}/agents/skills" "${HOME}/.config/mise" \
+mkdir -p "${runtime}/agents/skills/example" "${HOME}/.config/mise" \
   "${HOME}/.agents" "${HOME}/.claude/skills/legacy"
 cp -a "${ROOT_DIR}/scripts" "${runtime}/scripts"
 cp -a "${ROOT_DIR}/tests" "${runtime}/tests"
 cp -a "${ROOT_DIR}/config" "${runtime}/config"
 cp "${ROOT_DIR}/agents/AGENTS.md" "${runtime}/agents/AGENTS.md"
-test "$(find "${ROOT_DIR}/skills" -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l)" -eq 19
+printf 'skill\n' > "${runtime}/agents/skills/example/SKILL.md"
 printf 'legacy mise config\n' > "${HOME}/.config/mise/config.toml"
 printf 'legacy agents\n' > "${HOME}/.agents/AGENTS.md"
-printf 'personal instructions\n' > "${HOME}/.agents/AGENTS.local.md"
+printf 'personal instructions\n' > "${HOME}/AGENTS.local.md"
 printf 'legacy instructions\n' > "${HOME}/.claude/CLAUDE.md"
 printf 'legacy skill\n' > "${HOME}/.claude/skills/legacy/SKILL.md"
 
@@ -113,24 +113,33 @@ mv "${runtime}/config/opencode-service.saved" "${runtime}/config/opencode-servic
 bash "${runtime}/scripts/start.sh"
 test "$(readlink "${HOME}/.config/mise/config.toml")" = "${runtime}/config/mise.toml"
 test "$(cat "${HOME}/.config/mise/config.toml.before-workspace-link")" = 'legacy mise config'
-test "$(cat "${HOME}/.agents/AGENTS.md.before-workspace-link")" = 'legacy agents'
-for instructions in .agents/AGENTS.md .claude/CLAUDE.md .codex/AGENTS.md .config/opencode/AGENTS.md; do
+test "$(cat "${HOME}/.agents.before-workspace-link/AGENTS.md")" = 'legacy agents'
+for instructions in .claude/CLAUDE.md .codex/AGENTS.md .config/opencode/AGENTS.md; do
   { cat "${runtime}/agents/AGENTS.md"; printf '\n\npersonal instructions\n'; } | cmp - "${HOME}/${instructions}"
 done
-test -z "$(ls -A "${HOME}/.agents/skills")"
-test -f "${HOME}/.claude/skills/legacy/SKILL.md"
+cmp "${runtime}/agents/AGENTS.md" "${HOME}/.agents/AGENTS.md"
+test "$(readlink "${HOME}/.agents")" = "${runtime}/agents"
+test "$(readlink "${HOME}/.claude/skills")" = '../.agents/skills'
+test -f "${HOME}/.claude/skills/example/SKILL.md"
+test -f "${HOME}/.claude/skills.before-agents-link/legacy/SKILL.md"
 
-# 旧版仓库链接升级后变为独立 home 目录，原有备份仍可读取。
+# 旧版的托管指令链接可升级，备份与 Skills 链接继续可用。
 previous_home="${root}/previous-home"
 mkdir -p "${previous_home}/.claude" "${previous_home}/.agents.before-workspace-link"
 ln -s "${runtime}/agents" "${previous_home}/.agents"
 ln -s ../.agents/skills "${previous_home}/.claude/skills"
 ln -s ../.agents/AGENTS.md "${previous_home}/.claude/CLAUDE.md"
+printf 'previous backup\n' > "${previous_home}/.claude/CLAUDE.md.before-agents-link"
 HOME="${previous_home}" bash "${runtime}/scripts/start.sh"
 cmp "${runtime}/agents/AGENTS.md" "${previous_home}/.claude/CLAUDE.md"
-test ! -L "${previous_home}/.agents"
-test ! -L "${previous_home}/.claude/skills"
+printf 'worktree local instructions\n' > "${previous_home}/.agents/AGENTS.local.md"
+HOME="${previous_home}" bash "${runtime}/scripts/start.sh"
+grep -Fxq 'worktree local instructions' "${previous_home}/.claude/CLAUDE.md"
+test "$(cat "${previous_home}/.claude/CLAUDE.md.before-agents-link")" = 'previous backup'
+test -f "${previous_home}/.claude/skills/example/SKILL.md"
 test -d "${previous_home}/.agents.before-workspace-link"
+bash "${runtime}/scripts/start.sh"
+{ cat "${runtime}/agents/AGENTS.md"; printf '\n\npersonal instructions\n'; } | cmp - "${HOME}/.claude/CLAUDE.md"
 printf '\n# edited in home\n' >> "${HOME}/.config/mise/config.toml"
 grep -q '# edited in home' "${runtime}/config/mise.toml"
 cp "${runtime}/config/mise.toml" "${runtime}/config/mise.new"
@@ -246,10 +255,10 @@ test -x "${HOME}/.local/bin/mise"
 test -x "${HOME}/.local/bin/multica"
 test -x "${HOME}/.local/bin/autoteam"
 test "$(readlink "${HOME}/.docker/cli-plugins/docker-compose")" = "${TEST_BIN}/docker-compose"
-test "$(readlink "${HOME}/.claude/CLAUDE.md")" = '../.agents/AGENTS.md'
+test "$(readlink "${HOME}/.claude/CLAUDE.md")" = "${HOME}/.cache/workspace-agent-instructions.md"
 test -r "${HOME}/.claude/CLAUDE.md"
 test -f "${HOME}/.claude/CLAUDE.md.before-agents-link"
-test -f "${HOME}/.claude/skills/legacy/SKILL.md"
+test -f "${HOME}/.claude/skills.before-agents-link/legacy/SKILL.md"
 
 # 重复安装保留用户备份，不重复引导 mise，并清理临时下载目录。
 env -u MULTICA_TOKEN TEST_AUTHENTICATED=1 OPENCODE_SERVER_PASSWORD=test-password bash "${runtime}/scripts/install.sh" --local-setup
@@ -278,7 +287,7 @@ if bash "${runtime}/scripts/install.sh"; then
 fi
 test "$(cat "${HOME}/.claude/CLAUDE.md")" = 'new instructions'
 rm "${HOME}/.claude/CLAUDE.md"
-ln -s ../.agents/AGENTS.md "${HOME}/.claude/CLAUDE.md"
+ln -s "${HOME}/.cache/workspace-agent-instructions.md" "${HOME}/.claude/CLAUDE.md"
 cat > "${HOME}/.local/bin/mise" <<'SH'
 #!/usr/bin/env bash
 exit 42

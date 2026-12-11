@@ -54,7 +54,7 @@ install.test: ## 在隔离容器中验证真实安装；脚本和配置通过 st
 install.test: TEST_SCRIPT = test-install.sh
 
 test install.test:
-	tar -cf - Makefile scripts tests config agents skills | \
+	tar -cf - Makefile scripts tests config agents | \
 		docker run --rm -i --entrypoint bash $${IMAGE_NAME:-songhuangcn/devcontainer}:$${IMAGE_TAG:-latest} \
 		-eu -o pipefail -c 'root=$$(mktemp -d); tar -xf - -C "$$root"; \
 		bash "$$root/tests/$(TEST_SCRIPT)"'

@@ -13,8 +13,7 @@
 - `scripts/sync-runtime.sh`：发布前将持久化运行目录恢复为指定 Git 提交，清理前备份在线改动。
 - `scripts/install.sh`：容器启动后安装 mise、`config/mise.toml` 中的工具、Python 依赖、Multica 和 Autoteam 启动器。
 - `tests/`：运行时回归、真实安装验证和 agent CLI 冒烟测试。
-- `config/`、`agents/`：团队工具配置与 Agent 最小指令。
-- `skills/`：团队 Skills 源码，供 Multica Online Skills 按角色分发。
+- `config/`、`agents/`：团队工具配置、Agent 最小指令和 Skills。
 - `deploy/`：完整的 Kubernetes 部署配置，包括唯一的 `kustomization.yaml`。
 
 ## 镜像
@@ -63,9 +62,11 @@ make start
 `docker-compose.yml` 挂载工作区及整个 home（`./data`）。团队工具配置通过链接指向 `config/`，编辑这些文件会修改工作树。请在 `make setup` 创建持久化 home 后，把个人配置保存到以下位置：
 
 - Git 身份使用 `./data/.gitconfig.local`（容器内 `~/.gitconfig.local`）。写入 `[user]` 下的 `name` 和 `email`，或在容器内用 `git config --file ~/.gitconfig.local user.name "你的名字"` 和 `git config --file ~/.gitconfig.local user.email "你的邮箱"` 设置。
-- 个人指令使用 `./data/.agents/AGENTS.local.md`（容器内 `~/.agents/AGENTS.local.md`）。`start.sh` 将其追加到团队指令末尾，供使用默认配置目录的 Codex、Claude Code 和 OpenCode 加载。编辑后运行 `make restart`，新会话会读取更新后的指令。
+- 个人指令使用 `./data/AGENTS.local.md`（容器内 `~/AGENTS.local.md`）。`start.sh` 将其追加到团队指令末尾，供使用默认配置目录的 Codex、Claude Code 和 OpenCode 加载。编辑后运行 `make restart`，新会话会读取更新后的指令。
 
-创建配置链接前，同名的已有配置或指令会保留为 `.before-workspace-link`，Claude 的 `CLAUDE.md` 使用 `.before-agents-link`。已有同名备份时启动会报错，保留两个文件供手动处理。默认用户文件从 `/etc/skel` 补齐。
+本地也可以使用 `~/.agents/AGENTS.local.md`。这个路径通过 `~/.agents` 软链落在当前检出的 `agents/` 下，Git 会忽略它。两个文件都存在时，优先读取 home 根目录的文件。云端工作树随发布重新同步，个人指令请放在持久化的 `~/AGENTS.local.md`。
+
+创建配置链接前，同名的已有配置或指令会保留为 `.before-workspace-link`，Claude 的 `CLAUDE.md` 和 `skills` 使用 `.before-agents-link`。已有同名备份时启动会报错，保留两个文件供手动处理。默认用户文件从 `/etc/skel` 补齐。
 
 编辑器若通过替换文件保存，应直接编辑仓库路径或软链的真实路径，避免把用户路径的软链替换成独立文件。
 
@@ -77,11 +78,9 @@ OpenCode 和 Multica 服务通过 login shell 执行 `mise exec -- …`，使用
 
 ### 团队 Skills
 
-仓库根目录的 `skills/<name>/` 是团队 Skill 的维护位置。变更合入 `main` 后，在 Multica 用 `multica skill import --url https://github.com/songhuangcn/devcontainer/tree/main/skills/<name>` 导入并按角色绑定。后续版本用 `multica skill refresh <skill-id>` 同步。
+团队 Skills 统一在 `agents/skills/<name>/` 维护。容器通过 `~/.agents/skills` 和 `~/.claude/skills` 访问同一套 Skills，各 Agent 按任务需要触发。
 
-`~/.agents/skills` 和 `~/.claude/skills` 是持久化 home 目录。首次升级会解除旧版运行时创建的仓库软链，已有本地目录和备份可继续使用。需要恢复个人 Skills 时，从自己的安装来源或备份安装到本地目录。
-
-飞书 Skill 使用官方 `suite` 布局，从 `skills/lark-suite/SKILL.md` 进入，各业务说明在 `references/<能力名>/GUIDE.md`。更新时在隔离 home 运行 `lark-cli update --skills-layout suite`，核对生成的 `lark-suite` 后更新仓库中的副本。保留正式指南和脚本，移除仅跳转到正式文档的旧入口，确保文本附件数符合 Multica 的 512 个上限。已记录的上游安装来源见 `agents/.skill-lock.json`。
+飞书 Skill 使用官方 `suite` 布局，从 `agents/skills/lark-suite/SKILL.md` 进入，各业务说明在 `references/<能力名>/GUIDE.md`。通过 `lark-cli update --skills-layout suite` 更新，检查工作树中的 Skill 和 `agents/.skill-lock.json` 差异后再提交。
 
 启动容器、OpenCode Web 和 Multica daemon：
 
@@ -172,7 +171,7 @@ make multica.smoke
 make agent-cli.smoke
 ```
 
-`make agent-cli.smoke` 会在空白临时目录中按 Multica daemon 使用的方式解析并执行 Codex、Claude、OpenCode 和 Antigravity CLI 的版本命令，防止 provider 命令错误落到 mise task runner。容器重启后，认证和 task workspace 会继续保留。
+`make agent-cli.smoke` 会在空白临时目录中按 Multica daemon 使用的方式解析并执行 Codex、Claude、OpenCode 和 Antigravity CLI 的版本命令，防止 provider 命令错误落到 mise task runner。要验证实际 Agent 任务，先用 `make multica.status` 确认 Runtime 在线，再从 Multica 触发一次测试任务。容器重启后，认证和 task workspace 会继续保留。
 
 ## 检查与测试
 
@@ -242,4 +241,4 @@ Kubernetes Pod 内分别运行 `opencode`、`multica` 和 `dind` 容器；Multic
 - `.env`
 - `data/*`
 
-凭证、历史记录、运行时安装的工具、本地 Skills 和个人配置都保存在 `./data`，并挂载为容器里的 `/home/ubuntu`。团队工具配置、团队指令和团队 Skills 分别维护在 `config/`、`agents/AGENTS.md` 和 `skills/`。
+凭证、历史记录、运行时安装的工具和个人配置保存在 `./data`，并挂载为容器里的 `/home/ubuntu`。团队工具配置、团队指令和团队 Skills 分别维护在 `config/`、`agents/AGENTS.md` 和 `agents/skills/`。
