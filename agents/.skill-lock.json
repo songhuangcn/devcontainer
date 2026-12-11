@@ -10,15 +10,6 @@
       "installedAt": "2026-04-17T15:33:38.278Z",
       "updatedAt": "2026-04-17T15:33:38.278Z"
     },
-    "karpathy-llm-wiki": {
-      "source": "astro-han/karpathy-llm-wiki",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/astro-han/karpathy-llm-wiki.git",
-      "skillPath": "SKILL.md",
-      "skillFolderHash": "",
-      "installedAt": "2026-04-17T15:33:40.684Z",
-      "updatedAt": "2026-04-17T15:33:40.684Z"
-    },
     "git-commit": {
       "source": "github/awesome-copilot",
       "sourceType": "github",
@@ -37,54 +28,6 @@
       "pluginName": "example-skills",
       "installedAt": "2026-04-20T14:05:57.256Z",
       "updatedAt": "2026-04-20T14:05:57.256Z"
-    },
-    "deep-research": {
-      "source": "Imbad0202/academic-research-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/Imbad0202/academic-research-skills.git",
-      "skillPath": "deep-research/SKILL.md",
-      "skillFolderHash": "52ceb7d6a640160165b6f42a12db73319dd3e861",
-      "pluginName": "academic-research-skills",
-      "installedAt": "2026-05-16T08:32:21.575Z",
-      "updatedAt": "2026-08-12T12:55:29.906Z"
-    },
-    "academic-paper": {
-      "source": "Imbad0202/academic-research-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/Imbad0202/academic-research-skills.git",
-      "skillPath": "academic-paper/SKILL.md",
-      "skillFolderHash": "7eb0271c1d567c0a13aee0c582a331ddebb1fe5e",
-      "pluginName": "academic-research-skills",
-      "installedAt": "2026-05-16T08:32:25.370Z",
-      "updatedAt": "2026-08-12T12:55:29.901Z"
-    },
-    "academic-paper-reviewer": {
-      "source": "Imbad0202/academic-research-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/Imbad0202/academic-research-skills.git",
-      "skillPath": "academic-paper-reviewer/SKILL.md",
-      "skillFolderHash": "8e6ba717d9c0ea16ca0e418ecfefc81f07b8fc5f",
-      "pluginName": "academic-research-skills",
-      "installedAt": "2026-05-16T08:32:29.410Z",
-      "updatedAt": "2026-08-12T12:55:29.903Z"
-    },
-    "academic-pipeline": {
-      "source": "Imbad0202/academic-research-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/Imbad0202/academic-research-skills.git",
-      "skillPath": "academic-pipeline/SKILL.md",
-      "skillFolderHash": "320a77072f874a39bdbdf910d8fd161577ac4838",
-      "pluginName": "academic-research-skills",
-      "installedAt": "2026-05-16T08:32:32.767Z",
-      "updatedAt": "2026-08-12T12:55:29.905Z"
-    },
-    "lark-suite": {
-      "source": "/tmp/lark-cli-suite-2136254905/.agents/skills/lark-suite",
-      "sourceType": "local",
-      "sourceUrl": "/tmp/lark-cli-suite-2136254905/.agents/skills/lark-suite",
-      "skillFolderHash": "e934b1d7ae54046a1b3d5e517865ade7024d36923b983dba8595d0004157fda0",
-      "installedAt": "2026-11-07T02:03:48.139Z",
-      "updatedAt": "2026-11-07T02:03:48.139Z"
     }
   },
   "dismissed": {}

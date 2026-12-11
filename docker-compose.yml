@@ -9,7 +9,7 @@ x-app-base: &app-base
   # MULTICA_DAEMON_DEVICE_NAME 未设置时会读 os.Hostname() 当默认值（已读源码
   # 验证：server/internal/daemon/config.go 的 `deviceName := envOrDefault(
   # "MULTICA_DAEMON_DEVICE_NAME", host)`），固定 hostname 后不用再单独配置。
-  hostname: devcontainer-local
+  hostname: ${DEVCONTAINER_HOSTNAME:-devcontainer-local}
   env_file:
     - ${WORKSPACE_COMPOSE_ENV_FILE:-.env}
   environment:
@@ -21,7 +21,6 @@ x-app-base: &app-base
       - ..:/workspace
       # 整挂用户 home，mise 和工具链在启动后装到卷中，由所有应用容器共享。
       - ./data:/home/ubuntu
-      # start.sh 将用户配置和 .agents 链接到工作区中的可写仓库，修改双向同步。
 
 services:
   opencode:
@@ -43,7 +42,7 @@ services:
     environment:
       DOCKER_HOST: tcp://docker:2375
       # daemon ID 是服务端 runtime 的去重键；复用原 ID 可保留已有 agent 绑定。
-      MULTICA_DAEMON_ID: ${MULTICA_DAEMON_ID:-019fffb2-a6d0-7045-8ff5-9b73fe675dd1}
+      MULTICA_DAEMON_ID: ${MULTICA_DAEMON_ID:?请用 uuidgen 生成此本地实例的独立 UUID 并在 .env 中配置 MULTICA_DAEMON_ID}
     command:
       - bash
       - /workspace/.devcontainer/scripts/start.sh

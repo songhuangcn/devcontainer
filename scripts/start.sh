@@ -13,7 +13,6 @@ for file in "${config_files[@]}"; do
   test -f "${ROOT_DIR}/config/${file}"
 done
 test -f "${ROOT_DIR}/agents/AGENTS.md"
-test -d "${ROOT_DIR}/agents/skills"
 
 mkdir -p "${HOME}/.cache" "${HOME}/.claude" "${HOME}/.codex" \
   "${HOME}/.config/mise" "${HOME}/.config/opencode"
@@ -41,9 +40,36 @@ link_resource() {
 for index in "${!config_files[@]}"; do
   link_resource "${ROOT_DIR}/config/${config_files[index]}" "${HOME}/${config_targets[index]}"
 done
-link_resource "${ROOT_DIR}/agents" "${HOME}/.agents"
+
+# 只移除旧版创建的软链。保留以前的备份和用户自行安装的 Skills。
+if [ -L "${HOME}/.agents" ]; then
+  if [ "$(readlink -- "${HOME}/.agents")" != "${ROOT_DIR}/agents" ]; then
+    printf 'Expected a home directory at %s; move the custom symlink before starting.\n' "${HOME}/.agents" >&2
+    exit 1
+  fi
+  unlink -- "${HOME}/.agents"
+fi
+if [ -L "${HOME}/.claude/skills" ] && [ "$(readlink -- "${HOME}/.claude/skills")" = '../.agents/skills' ]; then
+  unlink -- "${HOME}/.claude/skills"
+fi
+mkdir -p "${HOME}/.agents/skills" "${HOME}/.claude/skills"
+
+instructions="${HOME}/.cache/workspace-agent-instructions.md"
+personal_instructions="${HOME}/.agents/AGENTS.local.md"
+temporary_instructions="$(mktemp -- "${instructions}.XXXXXXXX")"
+trap 'rm -f -- "${temporary_instructions}"' EXIT
+cat -- "${ROOT_DIR}/agents/AGENTS.md" > "${temporary_instructions}"
+if [ -e "${personal_instructions}" ] || [ -L "${personal_instructions}" ]; then
+  printf '\n\n' >> "${temporary_instructions}"
+  cat -- "${personal_instructions}" >> "${temporary_instructions}"
+fi
+mv -fT -- "${temporary_instructions}" "${instructions}"
+trap - EXIT
+
+link_resource "${instructions}" "${HOME}/.agents/AGENTS.md"
 link_resource ../.agents/AGENTS.md "${HOME}/.claude/CLAUDE.md" .before-agents-link
-link_resource ../.agents/skills "${HOME}/.claude/skills" .before-agents-link
+link_resource ../.agents/AGENTS.md "${HOME}/.codex/AGENTS.md"
+link_resource ../../.agents/AGENTS.md "${HOME}/.config/opencode/AGENTS.md"
 
 # 配置锁只保护迁移，不能让常驻应用继承并一直持有它。
 exec 9>&-

@@ -16,7 +16,7 @@ check: ## 脚本/Dockerfile 检查、Compose/Kustomize 校验、运行时脚本�
 		echo "shellcheck $$f"; \
 		docker run --rm -i $(SHELLCHECK_IMAGE) - < "$$f"; \
 	done
-	WORKSPACE_COMPOSE_ENV_FILE=.env.sample $(COMPOSE) --env-file .env.sample config -q
+	MULTICA_DAEMON_ID=00000000-0000-4000-8000-000000000001 WORKSPACE_COMPOSE_ENV_FILE=.env.sample $(COMPOSE) --env-file .env.sample config -q
 	docker run --rm -i $(HADOLINT_IMAGE) hadolint --failure-threshold error - < Dockerfile
 	@# 发布镜像只有 ARM64；PR 检查使用与当前 Docker runner 同架构的镜像。
 	@if [[ -n "$${IMAGE_NAME:-}" ]]; then \
@@ -54,7 +54,7 @@ install.test: ## 在隔离容器中验证真实安装；脚本和配置通过 st
 install.test: TEST_SCRIPT = test-install.sh
 
 test install.test:
-	tar -cf - Makefile scripts tests config agents | \
+	tar -cf - Makefile scripts tests config agents skills | \
 		docker run --rm -i --entrypoint bash $${IMAGE_NAME:-songhuangcn/devcontainer}:$${IMAGE_TAG:-latest} \
 		-eu -o pipefail -c 'root=$$(mktemp -d); tar -xf - -C "$$root"; \
 		bash "$$root/tests/$(TEST_SCRIPT)"'
