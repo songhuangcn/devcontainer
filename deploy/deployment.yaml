@@ -1,3 +1,4 @@
+# 团队共享云端 Runtime。本地独立实例的接入方式见 README.md。
 apiVersion: v1
 kind: Service
 metadata:
@@ -78,7 +79,7 @@ spec:
           volumeMounts:
           - name: workspace
             mountPath: /workspace
-          # 用户配置和 .agents 链接到持久化工作区，不使用只读 ConfigMap 或单文件挂载。
+          # 工具配置和 Skills 链接到持久化工作区，个人指令保存在 home 卷。
           - name: user-data
             mountPath: /home/ubuntu
         name: install-tools

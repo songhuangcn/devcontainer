@@ -91,10 +91,11 @@ mkdir -p "${runtime}/agents/skills/example" "${HOME}/.config/mise" \
 cp -a "${ROOT_DIR}/scripts" "${runtime}/scripts"
 cp -a "${ROOT_DIR}/tests" "${runtime}/tests"
 cp -a "${ROOT_DIR}/config" "${runtime}/config"
-printf 'instructions\n' > "${runtime}/agents/AGENTS.md"
+cp "${ROOT_DIR}/agents/AGENTS.md" "${runtime}/agents/AGENTS.md"
 printf 'skill\n' > "${runtime}/agents/skills/example/SKILL.md"
 printf 'legacy mise config\n' > "${HOME}/.config/mise/config.toml"
 printf 'legacy agents\n' > "${HOME}/.agents/AGENTS.md"
+printf 'personal instructions\n' > "${HOME}/AGENTS.local.md"
 printf 'legacy instructions\n' > "${HOME}/.claude/CLAUDE.md"
 printf 'legacy skill\n' > "${HOME}/.claude/skills/legacy/SKILL.md"
 
@@ -113,6 +114,32 @@ bash "${runtime}/scripts/start.sh"
 test "$(readlink "${HOME}/.config/mise/config.toml")" = "${runtime}/config/mise.toml"
 test "$(cat "${HOME}/.config/mise/config.toml.before-workspace-link")" = 'legacy mise config'
 test "$(cat "${HOME}/.agents.before-workspace-link/AGENTS.md")" = 'legacy agents'
+for instructions in .claude/CLAUDE.md .codex/AGENTS.md .config/opencode/AGENTS.md; do
+  { cat "${runtime}/agents/AGENTS.md"; printf '\n\npersonal instructions\n'; } | cmp - "${HOME}/${instructions}"
+done
+cmp "${runtime}/agents/AGENTS.md" "${HOME}/.agents/AGENTS.md"
+test "$(readlink "${HOME}/.agents")" = "${runtime}/agents"
+test "$(readlink "${HOME}/.claude/skills")" = '../.agents/skills'
+test -f "${HOME}/.claude/skills/example/SKILL.md"
+test -f "${HOME}/.claude/skills.before-agents-link/legacy/SKILL.md"
+
+# 旧版的托管指令链接可升级，备份与 Skills 链接继续可用。
+previous_home="${root}/previous-home"
+mkdir -p "${previous_home}/.claude" "${previous_home}/.agents.before-workspace-link"
+ln -s "${runtime}/agents" "${previous_home}/.agents"
+ln -s ../.agents/skills "${previous_home}/.claude/skills"
+ln -s ../.agents/AGENTS.md "${previous_home}/.claude/CLAUDE.md"
+printf 'previous backup\n' > "${previous_home}/.claude/CLAUDE.md.before-agents-link"
+HOME="${previous_home}" bash "${runtime}/scripts/start.sh"
+cmp "${runtime}/agents/AGENTS.md" "${previous_home}/.claude/CLAUDE.md"
+printf 'worktree local instructions\n' > "${previous_home}/.agents/AGENTS.local.md"
+HOME="${previous_home}" bash "${runtime}/scripts/start.sh"
+grep -Fxq 'worktree local instructions' "${previous_home}/.claude/CLAUDE.md"
+test "$(cat "${previous_home}/.claude/CLAUDE.md.before-agents-link")" = 'previous backup'
+test -f "${previous_home}/.claude/skills/example/SKILL.md"
+test -d "${previous_home}/.agents.before-workspace-link"
+bash "${runtime}/scripts/start.sh"
+{ cat "${runtime}/agents/AGENTS.md"; printf '\n\npersonal instructions\n'; } | cmp - "${HOME}/.claude/CLAUDE.md"
 printf '\n# edited in home\n' >> "${HOME}/.config/mise/config.toml"
 grep -q '# edited in home' "${runtime}/config/mise.toml"
 cp "${runtime}/config/mise.toml" "${runtime}/config/mise.new"
@@ -122,6 +149,9 @@ grep -q '# atomically replaced source' "${HOME}/.config/mise/config.toml"
 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="${HOME}/.gitconfig" git config --global workspace.test true
 test "$(git config -f "${runtime}/config/.gitconfig" workspace.test)" = true
 test -L "${HOME}/.gitconfig"
+test -z "$(git config -f "${runtime}/config/.gitconfig" --get-regexp '^user\.' || true)"
+git config --file "${HOME}/.gitconfig.local" user.email runtime@example.invalid
+test "$(git config --file "${HOME}/.gitconfig" --includes --get user.email)" = runtime@example.invalid
 rc=0
 bash "${runtime}/scripts/start.sh" bash -eu -c '
   test "$1" = "two words"
@@ -225,10 +255,8 @@ test -x "${HOME}/.local/bin/mise"
 test -x "${HOME}/.local/bin/multica"
 test -x "${HOME}/.local/bin/autoteam"
 test "$(readlink "${HOME}/.docker/cli-plugins/docker-compose")" = "${TEST_BIN}/docker-compose"
-test "$(readlink "${HOME}/.claude/CLAUDE.md")" = '../.agents/AGENTS.md'
+test "$(readlink "${HOME}/.claude/CLAUDE.md")" = "${HOME}/.cache/workspace-agent-instructions.md"
 test -r "${HOME}/.claude/CLAUDE.md"
-test "$(readlink "${HOME}/.claude/skills")" = '../.agents/skills'
-test -f "${HOME}/.claude/skills/example/SKILL.md"
 test -f "${HOME}/.claude/CLAUDE.md.before-agents-link"
 test -f "${HOME}/.claude/skills.before-agents-link/legacy/SKILL.md"
 
@@ -259,7 +287,7 @@ if bash "${runtime}/scripts/install.sh"; then
 fi
 test "$(cat "${HOME}/.claude/CLAUDE.md")" = 'new instructions'
 rm "${HOME}/.claude/CLAUDE.md"
-ln -s ../.agents/AGENTS.md "${HOME}/.claude/CLAUDE.md"
+ln -s "${HOME}/.cache/workspace-agent-instructions.md" "${HOME}/.claude/CLAUDE.md"
 cat > "${HOME}/.local/bin/mise" <<'SH'
 #!/usr/bin/env bash
 exit 42
@@ -273,6 +301,14 @@ test "$(grep -c '^smoke$' "${TEST_LOG}")" = 2
 cp "${TEST_FIXTURES}/multica" "${HOME}/.local/bin/multica"
 chmod +x "${HOME}/.local/bin/multica"
 export PATH="${HOME}/.local/bin:${PATH}"
+for invalid_id in '' 'not-a-uuid'; do
+  if MULTICA_DAEMON_ID="${invalid_id}" MULTICA_TOKEN=test-token bash "${ROOT_DIR}/scripts/start-multica.sh" > "${root}/daemon-error.log" 2>&1; then
+    printf 'Expected an invalid or empty daemon ID to fail\n' >&2
+    exit 1
+  fi
+  grep -Fq 'uuidgen' "${root}/daemon-error.log"
+done
+export MULTICA_DAEMON_ID=00000000-0000-4000-8000-000000000001
 TEST_AUTHENTICATED=1 bash "${ROOT_DIR}/scripts/start-multica.sh"
 MULTICA_TOKEN=test-token bash "${ROOT_DIR}/scripts/start-multica.sh"
 test "$(grep -c '^login$' "${TEST_LOG}")" = 1

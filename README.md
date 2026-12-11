@@ -1,6 +1,6 @@
-# Workspace
+# 团队 Agent Runtime
 
-这个仓库提供一个纯 Docker 的长期开发工作区，用于在可复现环境中运行 OpenCode 和 Multica daemon。
+这个仓库提供团队共用的开发与 Agent Runtime。成员通过 Docker Compose 接入各自的本地实例，团队共享的云端实例由 k3s 管理。
 
 ## 内容
 
@@ -9,11 +9,11 @@
 - `devcontainer.json`：仅作为 VS Code 快速打开入口（指向 `opencode` service），不再使用 devcontainer features。
 - `scripts/setup.sh`：检查手动配置的 `.env`，准备持久化 home 目录 `./data`。
 - `scripts/entrypoint.sh`：从 `/etc/skel` 补齐缺失的默认用户文件，然后执行容器命令。
-- `scripts/start.sh`：将用户配置、指令和 skills 链接到可写仓库，再执行应用命令；无参数时只准备配置。
+- `scripts/start.sh`：链接团队工具配置，在持久化 home 生成 Agent 指令，再执行应用命令。
 - `scripts/sync-runtime.sh`：发布前将持久化运行目录恢复为指定 Git 提交，清理前备份在线改动。
 - `scripts/install.sh`：容器启动后安装 mise、`config/mise.toml` 中的工具、Python 依赖、Multica 和 Autoteam 启动器。
 - `tests/`：运行时回归、真实安装验证和 agent CLI 冒烟测试。
-- `config/`、`agents/`：纳入版本控制的工具配置、用户指令和 skills。
+- `config/`、`agents/`：团队工具配置、Agent 最小指令和 Skills。
 - `deploy/`：完整的 Kubernetes 部署配置，包括唯一的 `kustomization.yaml`。
 
 ## 镜像
@@ -39,9 +39,16 @@ docker compose version
 
 不再需要安装 `devcontainer` CLI。
 
-## 本地使用
+## 团队成员本地接入
 
-首次使用，先参考 `.env.sample` 手动创建并编辑 `.env`：填写 `OPENCODE_SERVER_PASSWORD`，没有持久化 Multica 登录态时还需填写 `MULTICA_TOKEN`。不要提交 `.env`。然后运行：
+在工作区根目录将本仓库检出为 `.devcontainer`，进入该目录并复制 `.env.sample` 为 `.env`。填写以下本地配置：
+
+- `MULTICA_DAEMON_ID`：新实例运行一次 `uuidgen`，填入生成的 UUID。已注册的本地实例填写原 UUID，以保留现有 Agent 绑定。重建容器时继续使用同一个 UUID。
+- `OPENCODE_SERVER_PASSWORD`：自行设置 OpenCode Web 密码。
+- `MULTICA_TOKEN`：首次登录所用的个人 token。持久化 home 中已有登录态时可省略。
+- `DEVCONTAINER_HOSTNAME` 和 `MULTICA_DAEMON_DEVICE_NAME`：可选，用于自定义容器 hostname 和 Multica 中的设备显示名。默认 hostname 为 `devcontainer-local`，默认设备名跟随 hostname。
+
+保存 `.env` 后运行：
 
 ```bash
 make setup
@@ -52,7 +59,14 @@ make start
 
 安装脚本通过工作区挂载路径 `/workspace/.devcontainer/scripts/install.sh` 执行。脚本准备用户配置链接、串行安装工具，并建立 Compose plugin 入口。Multica 和 Autoteam 启动器固定版本/提交，校验 SHA-256 后才替换已有文件。只想重装工具时，可用 `make install` 复用已有应用镜像，不需要先启动服务。
 
-`docker-compose.yml` 只挂载工作区和整个 home。`start.sh` 在应用启动前将 Git、Claude、Codex、mise、OpenCode 的配置链接到仓库的 `config/`，将 `~/.agents` 链接到仓库的 `agents/`；不使用只读配置或单文件挂载。容器内修改配置会直接写回工作树，宿主机编辑仓库文件也立即可见。已有配置和指令会先保留为同名的 `.before-workspace-link`；Claude 的 `CLAUDE.md` 和 `skills` 使用 `.before-agents-link`。备份已存在时拒绝覆盖。默认用户文件从 `/etc/skel` 补齐，已有 `.bashrc`、`.profile` 永远不会被覆盖。
+`docker-compose.yml` 挂载工作区及整个 home（`./data`）。团队工具配置通过链接指向 `config/`，编辑这些文件会修改工作树。请在 `make setup` 创建持久化 home 后，把个人配置保存到以下位置：
+
+- Git 身份使用 `./data/.gitconfig.local`（容器内 `~/.gitconfig.local`）。写入 `[user]` 下的 `name` 和 `email`，或在容器内用 `git config --file ~/.gitconfig.local user.name "你的名字"` 和 `git config --file ~/.gitconfig.local user.email "你的邮箱"` 设置。
+- 个人指令使用 `./data/AGENTS.local.md`（容器内 `~/AGENTS.local.md`）。`start.sh` 将其追加到团队指令末尾，供使用默认配置目录的 Codex、Claude Code 和 OpenCode 加载。编辑后运行 `make restart`，新会话会读取更新后的指令。
+
+本地也可以使用 `~/.agents/AGENTS.local.md`。这个路径通过 `~/.agents` 软链落在当前检出的 `agents/` 下，Git 会忽略它。两个文件都存在时，优先读取 home 根目录的文件。云端工作树随发布重新同步，个人指令请放在持久化的 `~/AGENTS.local.md`。
+
+创建配置链接前，同名的已有配置或指令会保留为 `.before-workspace-link`，Claude 的 `CLAUDE.md` 和 `skills` 使用 `.before-agents-link`。已有同名备份时启动会报错，保留两个文件供手动处理。默认用户文件从 `/etc/skel` 补齐。
 
 编辑器若通过替换文件保存，应直接编辑仓库路径或软链的真实路径，避免把用户路径的软链替换成独立文件。
 
@@ -62,9 +76,11 @@ OpenCode 和 Multica 服务通过 login shell 执行 `mise exec -- …`，使用
 
 `~/.config/mise/config.toml` 链接到 `/workspace/.devcontainer/config/mise.toml`，支持在容器内调整工具版本；修改版本后直接 `make install` 即可。常规重启无需重新安装；`make update` 会依次拉取镜像、停止服务、安装工具并重新启动。
 
-本地修改 `agents/skills` 会直接对所有应用容器生效。配置与 skills 的写回只修改工作树，不自动提交或推送；需要同步到其他环境时自行检查 diff、提交并推送，避免将凭据纳入版本控制。挂载配置变化后需重建容器才能生效。
+### 团队 Skills
 
-飞书 Skills 使用官方 `suite` 聚合布局：`agents/skills/lark-suite/SKILL.md` 是唯一入口，各业务说明位于其 `references/<能力名>/GUIDE.md`，按需读取。更新统一运行 `lark-cli update --skills-layout suite`，避免将各业务重新安装为顶层独立 Skills。`agents/.skill-lock.json` 保留在 Git 中，由安装器维护来源与更新信息；登录凭据保存在持久化 home 中，不进入仓库。
+团队 Skills 统一在 `agents/skills/<name>/` 维护。容器通过 `~/.agents/skills` 和 `~/.claude/skills` 访问同一套 Skills，各 Agent 按任务需要触发。
+
+飞书 Skill 使用官方 `suite` 布局，从 `agents/skills/lark-suite/SKILL.md` 进入，各业务说明在 `references/<能力名>/GUIDE.md`。通过 `lark-cli update --skills-layout suite` 更新，检查工作树中的 Skill 和 `agents/.skill-lock.json` 差异后再提交。
 
 启动容器、OpenCode Web 和 Multica daemon：
 
@@ -144,7 +160,7 @@ docker compose exec opencode bash -lc 'exec mise exec -- agy acp --login'
 
 `install.sh` 从 Multica 官方 release 安装固定 CLI 版本（当前为 0.13.0），并校验 checksums.txt；后台升级只用于临时验证，重新部署会恢复仓库锁定的版本。Daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
 
-登录态保存在 `./data/.multica`，任务目录保存在 `./data/multica_workspaces`。`docker-compose.yml` 固定了官方支持的 `MULTICA_DAEMON_ID`（复用已有 agent 绑定的 runtime 身份）以及所有应用容器的 `hostname: devcontainer-local`（避免容器重建后显示随机 hostname）。Multica 的 device name 不单独设置——`MULTICA_DAEMON_DEVICE_NAME` 未配置时会读容器 hostname 当默认值，固定 hostname 后自然拿到 `devcontainer-local`。只有部署完全独立的另一套本地实例时才需要在 `.env` 中把 `MULTICA_DAEMON_ID` 覆盖成新的 UUID。常用命令：
+登录态保存在 `./data/.multica`，任务目录保存在 `./data/multica_workspaces`。Compose 启动要求显式配置 `MULTICA_DAEMON_ID`，daemon 入口在登录前检查 UUID 格式。常用命令：
 
 ```bash
 make multica.status
@@ -155,7 +171,7 @@ make multica.smoke
 make agent-cli.smoke
 ```
 
-`make agent-cli.smoke` 会在空白临时目录中按 Multica daemon 使用的方式解析并执行 Codex、Claude 和 OpenCode，防止 provider 命令错误落到 mise task runner。验证时先用 `make multica.status` 确认 runtime 在线，再从 Multica 触发一次真实 agent task。容器重启后，认证和 task workspace 会继续保留。
+`make agent-cli.smoke` 会在空白临时目录中按 Multica daemon 使用的方式解析并执行 Codex、Claude、OpenCode 和 Antigravity CLI 的版本命令，防止 provider 命令错误落到 mise task runner。要验证实际 Agent 任务，先用 `make multica.status` 确认 Runtime 在线，再从 Multica 触发一次测试任务。容器重启后，认证和 task workspace 会继续保留。
 
 ## 检查与测试
 
@@ -181,7 +197,7 @@ VS Code 可以继续通过 `devcontainer.json` 快速打开工作区。这个文
 
 ## k3s 部署
 
-`deploy/` 目录（风格参考 `yangcheng-team/eastar-price` 的 `deploy/`）把这个工作区部署为 k3s 上长期运行的个人云端实例：
+`deploy/` 定义团队共享的 `devcontainer-cloud` 实例。团队成员的本地 Compose 实例各自使用 `.env` 和持久化 home。
 
 - 集群：`oracle-arm1`（2 节点 k3s，Traefik + cert-manager + Sealed Secrets 均为集群已有组件），namespace `devcontainer`；OpenCode 使用 `https://ai.hdgcs.com`。
 - 只有单一环境，不做 stg/prod 分层；所有部署配置都在 `deploy/`，入口是 `deploy/kustomization.yaml`。
@@ -225,4 +241,4 @@ Kubernetes Pod 内分别运行 `opencode`、`multica` 和 `dind` 容器；Multic
 - `.env`
 - `data/*`
 
-凭证、历史记录、运行时安装的工具和缓存放在 `./data`，整个目录挂载为容器里的 `/home/ubuntu`。可提交的工具配置放在 `./config`，用户指令和 skills 放在 `./agents`，用户默认路径通过软链关联到仓库。不要把 token、登录态或私钥放进 `config/`、`agents/` 或其他 Git 跟踪文件。
+凭证、历史记录、运行时安装的工具和个人配置保存在 `./data`，并挂载为容器里的 `/home/ubuntu`。团队工具配置、团队指令和团队 Skills 分别维护在 `config/`、`agents/AGENTS.md` 和 `agents/skills/`。
