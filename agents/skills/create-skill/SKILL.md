@@ -20,6 +20,11 @@ Create well-structured skills following the established conventions. Skills are 
 
 **Always default to global scope** unless the user explicitly requests project-level.
 
+## Handbook and Skill Ownership
+
+- Keep team collaboration processes, role boundaries, approval rules, and operations runbooks in the Handbook in Multica Docs.
+- Write reusable execution procedures and tool guides as Skills. Maintain team Skills in Git under `agents/skills/` in the `devcontainer` repository.
+
 ## Workflow
 
 ### 1. Reference existing skills for format conventions

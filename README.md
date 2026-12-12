@@ -9,7 +9,7 @@
 - `devcontainer.json`：仅作为 VS Code 快速打开入口（指向 `opencode` service），不再使用 devcontainer features。
 - `scripts/setup.sh`：检查手动配置的 `.env`，准备持久化 home 目录 `./data`。
 - `scripts/entrypoint.sh`：从 `/etc/skel` 补齐缺失的默认用户文件，然后执行容器命令。
-- `scripts/start.sh`：链接团队工具配置，在持久化 home 生成 Agent 指令，再执行应用命令。
+- `scripts/start.sh`：将团队工具配置与 Agent 指令链接到持久化 home，再执行应用命令。
 - `scripts/sync-runtime.sh`：发布前将持久化运行目录恢复为指定 Git 提交，清理前备份在线改动。
 - `scripts/install.sh`：容器启动后安装 mise、`config/mise.toml` 中的工具、Python 依赖、Multica 和 Autoteam 启动器。
 - `tests/`：运行时回归、真实安装验证和 agent CLI 冒烟测试。
@@ -43,7 +43,7 @@ docker compose version
 
 在工作区根目录将本仓库检出为 `.devcontainer`，进入该目录并复制 `.env.sample` 为 `.env`。填写以下本地配置：
 
-- `MULTICA_DAEMON_ID`：新实例运行一次 `uuidgen`，填入生成的 UUID。已注册的本地实例填写原 UUID，以保留现有 Agent 绑定。重建容器时继续使用同一个 UUID。
+- `MULTICA_DAEMON_ID`：可选。既有本地实例沿用当前 `.env` 即可。未设置或留空时，Compose 沿用默认 ID `019fffb2-a6d0-7045-8ff5-9b73fe675dd1`。部署额外的独立本地实例时，用 `uuidgen` 生成 UUID，填入该实例的 `.env` 并在重建后继续复用。
 - `OPENCODE_SERVER_PASSWORD`：自行设置 OpenCode Web 密码。
 - `MULTICA_TOKEN`：首次登录所用的个人 token。持久化 home 中已有登录态时可省略。
 - `DEVCONTAINER_HOSTNAME` 和 `MULTICA_DAEMON_DEVICE_NAME`：可选，用于自定义容器 hostname 和 Multica 中的设备显示名。默认 hostname 为 `devcontainer-local`，默认设备名跟随 hostname。
@@ -59,12 +59,7 @@ make start
 
 安装脚本通过工作区挂载路径 `/workspace/.devcontainer/scripts/install.sh` 执行。脚本准备用户配置链接、串行安装工具，并建立 Compose plugin 入口。Multica 和 Autoteam 启动器固定版本/提交，校验 SHA-256 后才替换已有文件。只想重装工具时，可用 `make install` 复用已有应用镜像，不需要先启动服务。
 
-`docker-compose.yml` 挂载工作区及整个 home（`./data`）。团队工具配置通过链接指向 `config/`，编辑这些文件会修改工作树。请在 `make setup` 创建持久化 home 后，把个人配置保存到以下位置：
-
-- Git 身份使用 `./data/.gitconfig.local`（容器内 `~/.gitconfig.local`）。写入 `[user]` 下的 `name` 和 `email`，或在容器内用 `git config --file ~/.gitconfig.local user.name "你的名字"` 和 `git config --file ~/.gitconfig.local user.email "你的邮箱"` 设置。
-- 个人指令使用 `./data/AGENTS.local.md`（容器内 `~/AGENTS.local.md`）。`start.sh` 将其追加到团队指令末尾，供使用默认配置目录的 Codex、Claude Code 和 OpenCode 加载。编辑后运行 `make restart`，新会话会读取更新后的指令。
-
-本地也可以使用 `~/.agents/AGENTS.local.md`。这个路径通过 `~/.agents` 软链落在当前检出的 `agents/` 下，Git 会忽略它。两个文件都存在时，优先读取 home 根目录的文件。云端工作树随发布重新同步，个人指令请放在持久化的 `~/AGENTS.local.md`。
+`docker-compose.yml` 挂载工作区及整个 home（`./data`）。团队工具配置通过链接指向 `config/`，Git 身份统一由 `config/.gitconfig` 提供。Codex、Claude Code 和 OpenCode 的指令文件直接链接到 `agents/AGENTS.md`。通过这些链接编辑配置或指令会修改工作树。
 
 创建配置链接前，同名的已有配置或指令会保留为 `.before-workspace-link`，Claude 的 `CLAUDE.md` 和 `skills` 使用 `.before-agents-link`。已有同名备份时启动会报错，保留两个文件供手动处理。默认用户文件从 `/etc/skel` 补齐。
 
@@ -160,7 +155,7 @@ docker compose exec opencode bash -lc 'exec mise exec -- agy acp --login'
 
 `install.sh` 从 Multica 官方 release 安装固定 CLI 版本（当前为 0.13.0），并校验 checksums.txt；后台升级只用于临时验证，重新部署会恢复仓库锁定的版本。Daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
 
-登录态保存在 `./data/.multica`，任务目录保存在 `./data/multica_workspaces`。Compose 启动要求显式配置 `MULTICA_DAEMON_ID`，daemon 入口在登录前检查 UUID 格式。常用命令：
+登录态保存在 `./data/.multica`，任务目录保存在 `./data/multica_workspaces`。Daemon 入口在登录前检查已传入的 ID 是否为 UUID。常用命令：
 
 ```bash
 make multica.status
@@ -241,4 +236,4 @@ Kubernetes Pod 内分别运行 `opencode`、`multica` 和 `dind` 容器；Multic
 - `.env`
 - `data/*`
 
-凭证、历史记录、运行时安装的工具和个人配置保存在 `./data`，并挂载为容器里的 `/home/ubuntu`。团队工具配置、团队指令和团队 Skills 分别维护在 `config/`、`agents/AGENTS.md` 和 `agents/skills/`。
+凭证、历史记录和运行时安装的工具保存在 `./data`，并挂载为容器里的 `/home/ubuntu`。团队工具配置、团队指令和团队 Skills 分别维护在 `config/`、`agents/AGENTS.md` 和 `agents/skills/`。
