@@ -70,7 +70,7 @@ make start
 
 编辑器若通过替换文件保存，应直接编辑仓库路径或软链的真实路径，避免把用户路径的软链替换成独立文件。
 
-mise、Multica 和 Autoteam 启动器安装在 `~/.local/bin`；mise 使用默认的用户数据、缓存、状态目录，不设置 `MISE_*` 环境变量或专用 provider 目录。Compose plugin 位于 `~/.docker/cli-plugins/docker-compose`。这些内容随 home 持久化，由用户自行管理。
+mise、Multica 和 Autoteam 启动器安装在 `~/.local/bin`。安装脚本会将持久化 home 中的 mise 升级至至少 `2026.12.4`，并使用 mise 默认的用户数据、缓存和状态目录。Docker Compose 和 Buildx 从 `~/.docker/cli-plugins/` 链接到 mise 安装的二进制。工具和链接随 home 持久化。
 
 OpenCode 和 Multica 服务通过 login shell 执行 `mise exec -- …`，使用真实工具路径而不是 mise shim；`make bash` 也会进入 `opencode` 容器的 mise 工具环境。其他 shell 可运行 `mise exec -- <命令>`，或自行在 `~/.bashrc` 配置 `eval "$(mise activate bash)"`；安装脚本不会修改用户 shell 配置。
 
@@ -130,9 +130,9 @@ Web 界面偏好保存在当前站点的浏览器本地存储中，不支持通�
 - **Tab layout**：选择 **Inbox**。
 - **Language**：选择 **English**，不跟随浏览器语言。
 
-也可以在已打开的 OpenCode Web 页面的开发者工具 Console 中执行 `config/opencode-web-settings.js` 的完整内容，一次性合并这三个选项并刷新页面，保留其他偏好。脚本使用 V2.4.2 的客户端存储格式，不会由容器自动执行；不同域名、浏览器或浏览器配置文件需要分别设置，升级客户端后应先核对存储格式。
+也可以在已打开的 OpenCode Web 页面的开发者工具 Console 中执行 `config/opencode-web-settings.js` 的完整内容，一次性合并这三个选项并刷新页面，保留其他偏好。脚本使用 V2.4.6 的客户端存储格式。不同域名、浏览器或浏览器配置文件需要分别设置，升级客户端后应先核对存储格式。
 
-`config/mise.toml` 显式使用 `npm:@opencode/cli` 安装 OpenCode 2.x，避免旧版 mise 的 `opencode` 别名解析到 1.x。`allow_builds` 放行该包的 postinstall，以便从平台包中复制可执行文件。
+`config/mise.toml` 使用 mise 原生 `opencode` 别名安装 OpenCode `2.4.6`，使用 `github:larksuite/cli` 安装 `lark-cli 1.0.100`。两个工具都从各自的 GitHub Releases 获取预编译二进制。
 
 和 1.x 不同、影响这个仓库的几点：
 
@@ -158,7 +158,7 @@ docker compose exec opencode bash -lc 'exec mise exec -- agy acp --login'
 
 ## Multica daemon
 
-`install.sh` 从 Multica 官方 release 安装固定 CLI 版本（当前为 0.13.0），并校验 checksums.txt；后台升级只用于临时验证，重新部署会恢复仓库锁定的版本。Daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
+`install.sh` 从 Multica 官方 release 安装 CLI `0.15.0`，并使用 `checksums.txt` 校验下载。后台升级只用于临时验证，重新部署会恢复仓库锁定的版本。Daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
 
 登录态保存在 `./data/.multica`，任务目录保存在 `./data/multica_workspaces`。Compose 启动要求显式配置 `MULTICA_DAEMON_ID`，daemon 入口在登录前检查 UUID 格式。常用命令：
 
@@ -188,7 +188,8 @@ make agent-cli.smoke  # 在 multica 容器内验证已安装的 agent CLI
 
 ## Docker
 
-- Docker daemon 由 `docker:28-dind` service 提供，两个应用 service 通过 `DOCKER_HOST=tcp://docker:2375` 连接。
+- Docker daemon 由 `docker:29-dind` service 提供，两个应用 service 通过 `DOCKER_HOST=tcp://docker:2375` 连接。
+- 容器内使用 Docker CLI `29.9`、Compose `5.7` 和 Buildx `0.39.1`。Compose v5 通过 Buildx Bake 构建镜像。
 - Docker 数据持久化在 `docker-data` volume。
 
 ## VS Code
