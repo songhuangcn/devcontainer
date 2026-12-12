@@ -185,10 +185,11 @@ case "${url}" in
 #!/usr/bin/env sh
 cp "${TEST_BIN}/fake-mise" "${HOME}/.local/bin/mise"
 chmod +x "${HOME}/.local/bin/mise"
+printf '%s\n' "${MISE_VERSION}" > "${TEST_FIXTURES}/mise-version"
 INSTALLER
     ;;
   */multica-cli-*.tar.gz) cp "${TEST_FIXTURES}/multica.tar.gz" "${output}" ;;
-  */checksums.txt) printf '%064d  multica-cli-0.13.0-linux-%s.tar.gz\n' 0 "$(dpkg --print-architecture)" > "${output}" ;;
+  */checksums.txt) printf '%064d  multica-cli-0.15.0-linux-%s.tar.gz\n' 0 "$(dpkg --print-architecture)" > "${output}" ;;
   */autoteam-launcher) printf '#!/bin/sh\nexit 0\n' > "${output}" ;;
   *) exit 1 ;;
 esac
@@ -198,6 +199,11 @@ cat > "${TEST_BIN}/fake-mise" <<'SH'
 set -euo pipefail
 printf 'mise %s (%s)\n' "$*" "${PWD}" >> "${TEST_LOG}"
 case "$1" in
+  --version) printf '%s linux-test\n' "$(cat "${TEST_FIXTURES}/mise-version")" ;;
+  self-update)
+    test "$*" = 'self-update --yes --no-plugins 2026.12.4'
+    printf '%s\n' "$4" > "${TEST_FIXTURES}/mise-version"
+    ;;
   which) printf '%s/%s\n' "${TEST_BIN}" "$2" ;;
   install) test -r "${HOME}/.config/mise/config.toml" ;;
   reshim) ;;
@@ -227,7 +233,7 @@ cat > "${TEST_FIXTURES}/multica" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 case "$1" in
-  version) printf 'multica version 0.13.0\n' ;;
+  version) printf 'multica version 0.15.0\n' ;;
   auth) test "${TEST_AUTHENTICATED:-0}" = 1 ;;
   login) printf 'login\n' >> "${TEST_LOG}" ;;
   daemon) printf 'daemon\n' >> "${TEST_LOG}" ;;
@@ -235,7 +241,7 @@ case "$1" in
 esac
 SH
 tar -czf "${TEST_FIXTURES}/multica.tar.gz" -C "${TEST_FIXTURES}" multica
-for tool in codex claude opencode agy docker-compose; do
+for tool in codex claude opencode agy docker-compose buildx; do
   printf '#!/bin/sh\nprintf "test-cli 1.0\\n"\n' > "${TEST_BIN}/${tool}"
 done
 chmod +x "${TEST_BIN}"/*
@@ -252,19 +258,27 @@ fi
 test ! -e "${TEST_LOG}"
 OPENCODE_SERVER_PASSWORD=test-password MULTICA_TOKEN=test-token bash "${runtime}/scripts/install.sh" --local-setup
 test -x "${HOME}/.local/bin/mise"
+test "$(cat "${TEST_FIXTURES}/mise-version")" = 2026.12.4
 test -x "${HOME}/.local/bin/multica"
 test -x "${HOME}/.local/bin/autoteam"
 test "$(readlink "${HOME}/.docker/cli-plugins/docker-compose")" = "${TEST_BIN}/docker-compose"
+test "$(readlink "${HOME}/.docker/cli-plugins/docker-buildx")" = "${TEST_BIN}/buildx"
 test "$(readlink "${HOME}/.claude/CLAUDE.md")" = "${HOME}/.cache/workspace-agent-instructions.md"
 test -r "${HOME}/.claude/CLAUDE.md"
 test -f "${HOME}/.claude/CLAUDE.md.before-agents-link"
 test -f "${HOME}/.claude/skills.before-agents-link/legacy/SKILL.md"
 
-# 重复安装保留用户备份，不重复引导 mise，并清理临时下载目录。
+# 从持久化 home 中的旧版 mise 升级，已有更新版本时保留它。
+printf '2026.12.3\n' > "${TEST_FIXTURES}/mise-version"
 env -u MULTICA_TOKEN TEST_AUTHENTICATED=1 OPENCODE_SERVER_PASSWORD=test-password bash "${runtime}/scripts/install.sh" --local-setup
+test "$(cat "${TEST_FIXTURES}/mise-version")" = 2026.12.4
+printf '2026.12.10\n' > "${TEST_FIXTURES}/mise-version"
+bash "${runtime}/scripts/install.sh"
+test "$(cat "${TEST_FIXTURES}/mise-version")" = 2026.12.10
 test "$(grep -c '^download https://mise.run$' "${TEST_LOG}")" = 1
-test "$(grep -c '^mise install --yes (' "${TEST_LOG}")" = 2
-test "$(grep -c '^smoke$' "${TEST_LOG}")" = 2
+test "$(grep -c '^mise self-update ' "${TEST_LOG}")" = 1
+test "$(grep -c '^mise install --yes (' "${TEST_LOG}")" = 3
+test "$(grep -c '^smoke$' "${TEST_LOG}")" = 3
 test -z "$(ls -A "${TMPDIR}")"
 
 # 校验失败不能覆盖旧工具，也不能继续 smoke。
@@ -275,7 +289,7 @@ for tool in multica autoteam; do
     exit 1
   fi
   test "$(cat "${HOME}/.local/bin/${tool}")" = 'existing tool'
-  test "$(grep -c '^smoke$' "${TEST_LOG}")" = 2
+  test "$(grep -c '^smoke$' "${TEST_LOG}")" = 3
 done
 
 # 已有备份时拒绝覆盖；依赖安装失败时不得继续执行 smoke。
@@ -295,7 +309,7 @@ SH
 rc=0
 bash "${runtime}/scripts/install.sh" || rc=$?
 test "${rc}" = 42
-test "$(grep -c '^smoke$' "${TEST_LOG}")" = 2
+test "$(grep -c '^smoke$' "${TEST_LOG}")" = 3
 
 # 已登录不需要 token；未登录时登录成功后以前台方式启动 daemon。
 cp "${TEST_FIXTURES}/multica" "${HOME}/.local/bin/multica"
