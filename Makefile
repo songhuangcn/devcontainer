@@ -16,7 +16,8 @@ check: ## 脚本/Dockerfile 检查、Compose/Kustomize 校验、运行时脚本�
 		echo "shellcheck $$f"; \
 		docker run --rm -i $(SHELLCHECK_IMAGE) - < "$$f"; \
 	done
-	MULTICA_DAEMON_ID=00000000-0000-4000-8000-000000000001 WORKSPACE_COMPOSE_ENV_FILE=.env.sample $(COMPOSE) --env-file .env.sample config -q
+	env -u MULTICA_DAEMON_ID WORKSPACE_COMPOSE_ENV_FILE=.env.sample $(COMPOSE) --env-file .env.sample config | \
+		grep -E '^[[:space:]]+MULTICA_DAEMON_ID: 019fffb2-a6d0-7045-8ff5-9b73fe675dd1$$' > /dev/null
 	docker run --rm -i $(HADOLINT_IMAGE) hadolint --failure-threshold error - < Dockerfile
 	@# 发布镜像只有 ARM64；PR 检查使用与当前 Docker runner 同架构的镜像。
 	@if [[ -n "$${IMAGE_NAME:-}" ]]; then \

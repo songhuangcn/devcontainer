@@ -82,4 +82,5 @@ gh run watch "$RUN_ID"
 - Always deploy from the **default branch**. Never deploy a feature branch directly.
 - Always verify current branch changes are merged before triggering deploy.
 - Default to non-production environment. Only deploy to production on explicit user request.
+- Obtain explicit authorization before merging a PR or deploying to production in the team workflow. This also applies to any merge into the default branch that triggers a production deployment. See 《实现、测试与验收规范》 in Multica Docs.
 - If `gh run watch` disconnects, use `gh run view <RUN_ID>` to check final status.
