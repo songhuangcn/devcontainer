@@ -45,30 +45,24 @@ done
 link_resource "${ROOT_DIR}/agents" "${HOME}/.agents"
 link_resource ../.agents/skills "${HOME}/.claude/skills" .before-agents-link
 
-instructions="${HOME}/.cache/workspace-agent-instructions.md"
-# 持久化 home 里的文件优先，本地工作树也可提供覆盖。
-personal_instructions="${HOME}/AGENTS.local.md"
-if [ ! -e "${personal_instructions}" ] && [ ! -L "${personal_instructions}" ]; then
-  personal_instructions="${HOME}/.agents/AGENTS.local.md"
-fi
-temporary_instructions="$(mktemp -- "${instructions}.XXXXXXXX")"
-trap 'rm -f -- "${temporary_instructions}"' EXIT
-cat -- "${ROOT_DIR}/agents/AGENTS.md" > "${temporary_instructions}"
-if [ -e "${personal_instructions}" ] || [ -L "${personal_instructions}" ]; then
-  printf '\n\n' >> "${temporary_instructions}"
-  cat -- "${personal_instructions}" >> "${temporary_instructions}"
-fi
-mv -fT -- "${temporary_instructions}" "${instructions}"
-trap - EXIT
+link_instructions() {
+  local target="$1" source="${ROOT_DIR}/agents/AGENTS.md"
+  local previous_source
+  # 迁移旧托管链接时保留用户备份，缓存已丢失时也能迁移。
+  if [ -L "${target}" ]; then
+    previous_source="$(readlink -- "${target}")"
+    if [[ "${previous_source}" = "${HOME}/.cache/workspace-agent-instructions.md" ||
+      ( "${target}" = "${HOME}/.claude/CLAUDE.md" && "${previous_source}" = '../.agents/AGENTS.md' ) ]]; then
+      ln -sfT -- "${source}" "${target}"
+      return
+    fi
+  fi
+  link_resource "${source}" "$@"
+}
 
-# 从旧版的团队基线链接升级时，直接替换托管链接并保留原有备份。
-claude_instructions="${HOME}/.claude/CLAUDE.md"
-if [ -L "${claude_instructions}" ] && [ "$(readlink -- "${claude_instructions}")" = '../.agents/AGENTS.md' ]; then
-  unlink -- "${claude_instructions}"
-fi
-link_resource "${instructions}" "${claude_instructions}" .before-agents-link
-link_resource "${instructions}" "${HOME}/.codex/AGENTS.md"
-link_resource "${instructions}" "${HOME}/.config/opencode/AGENTS.md"
+link_instructions "${HOME}/.claude/CLAUDE.md" .before-agents-link
+link_instructions "${HOME}/.codex/AGENTS.md"
+link_instructions "${HOME}/.config/opencode/AGENTS.md"
 
 # 配置锁只保护迁移，不能让常驻应用继承并一直持有它。
 exec 9>&-

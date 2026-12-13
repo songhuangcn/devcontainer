@@ -1,22 +1,22 @@
 ---
 name: miracleplus-context
-description: 'MiraclePlus（奇绩创坛）项目上下文与个人开发约定。当前工作目录或任务目标位于 miracleplus/ 目录及其任意子目录（如 ~/workspace/miracleplus/、/workspace/miracleplus/），或属于这些仓库的 worktree 时，处理任何项目任务前都必须加载，即使用户未提及 MiraclePlus 或 MP。涵盖开发、排错、测试、重构、代码审查、文档维护及部署验证；其中 MP 容器、staging 与共享 UI 规则仅适用于 mp 仓库，不套用于同目录其他项目。'
+description: 'MiraclePlus（奇绩创坛）团队项目上下文与工程约定。当前工作目录或任务目标位于 miracleplus/ 目录及其任意子目录（如 ~/workspace/miracleplus/、/workspace/miracleplus/），或属于这些仓库的 worktree 时，处理任何项目任务前都必须加载，即使用户未提及 MiraclePlus 或 MP。涵盖开发、排错、测试、重构、代码审查、文档维护及部署验证；其中 MP 容器、staging 与共享 UI 规则仅适用于 mp 仓库，不套用于同目录其他项目。'
 license: MIT
 allowed-tools: Read, Glob, Grep, Bash
 ---
 
-# MiraclePlus 项目上下文
+# MiraclePlus 团队项目上下文与工程约定
 
 ## 使用流程与范围
 
 1. 根据当前工作目录、用户指定的目标路径和仓库身份确认项目；不能只依赖用户是否提及 MiraclePlus。在其他目录操作 `miracleplus/` 下项目，或使用对应仓库的 worktree 时，也要加载本技能。
-2. 先读取目标项目自身的 `AGENTS.md` 等规范；本技能记录个人补充约定，不替代团队规范。软件开发任务同时遵守 `development` skill。
+2. 先读取并遵循目标仓库自身的 `AGENTS.md` 等规范，再应用本 Skill 提供的补充工程约定。软件开发任务同时遵守 `development` skill。
 3. 按实际仓库应用下面的规则：仅 MP 仓库使用 MP 专属约定；`miracleplus/` 下其他项目遵循各自配置，不假定它们使用 Rails、相同的 Compose 服务、staging 域名或共享 UI。
 4. 本技能不额外授权提交、推送、cherry-pick、部署或修改线上数据；这些操作仍以用户请求为准。
 
 ## MiraclePlus (mp)
 
-以下仅适用于 `~/workspace/miracleplus/mp`（容器中为 `/workspace/miracleplus/mp`）仓库及其 worktree（个人偏好，未纳入团队 `AGENTS.md`）。
+以下工程约定仅适用于 `~/workspace/miracleplus/mp`（容器中为 `/workspace/miracleplus/mp`）仓库及其 worktree。
 
 ### 容器环境
 
