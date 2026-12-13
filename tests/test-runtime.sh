@@ -205,7 +205,6 @@ INSTALLER
     ;;
   */multica-cli-*.tar.gz) cp "${TEST_FIXTURES}/multica.tar.gz" "${output}" ;;
   */checksums.txt) printf '%064d  multica-cli-0.15.0-linux-%s.tar.gz\n' 0 "$(dpkg --print-architecture)" > "${output}" ;;
-  */autoteam-launcher) printf '#!/bin/sh\nexit 0\n' > "${output}" ;;
   *) exit 1 ;;
 esac
 SH
@@ -241,7 +240,7 @@ test "${#checksum}" = 64
 test -f "${file}"
 printf 'checksum %s\n' "${file}" >> "${TEST_LOG}"
 case "${file}:${TEST_FAIL_CHECKSUM:-}" in
-  multica-*:multica|autoteam:autoteam) exit 1 ;;
+  multica-*:multica) exit 1 ;;
 esac
 SH
 cat > "${TEST_FIXTURES}/multica" <<'SH'
@@ -271,11 +270,12 @@ if env -u MULTICA_TOKEN OPENCODE_SERVER_PASSWORD=test-password bash "${runtime}/
   exit 1
 fi
 test ! -e "${TEST_LOG}"
+legacy_launcher="${HOME}/.local/bin/autoteam"
 OPENCODE_SERVER_PASSWORD=test-password MULTICA_TOKEN=test-token bash "${runtime}/scripts/install.sh" --local-setup
 test -x "${HOME}/.local/bin/mise"
 test "$(cat "${TEST_FIXTURES}/mise-version")" = 2026.12.4
 test -x "${HOME}/.local/bin/multica"
-test -x "${HOME}/.local/bin/autoteam"
+test ! -e "${legacy_launcher}"
 test "$(readlink "${HOME}/.docker/cli-plugins/docker-compose")" = "${TEST_BIN}/docker-compose"
 test "$(readlink "${HOME}/.docker/cli-plugins/docker-buildx")" = "${TEST_BIN}/buildx"
 test "$(readlink "${HOME}/.claude/CLAUDE.md")" = "${runtime}/agents/AGENTS.md"
@@ -285,27 +285,29 @@ test -f "${HOME}/.claude/skills.before-agents-link/legacy/SKILL.md"
 
 # 从持久化 home 中的旧版 mise 升级，已有更新版本时保留它。
 printf '2026.12.3\n' > "${TEST_FIXTURES}/mise-version"
+printf '#!/bin/sh\nexit 0\n' > "${legacy_launcher}"
+chmod +x "${legacy_launcher}"
 env -u MULTICA_TOKEN TEST_AUTHENTICATED=1 OPENCODE_SERVER_PASSWORD=test-password bash "${runtime}/scripts/install.sh" --local-setup
 test "$(cat "${TEST_FIXTURES}/mise-version")" = 2026.12.4
+test ! -e "${legacy_launcher}"
 printf '2026.12.10\n' > "${TEST_FIXTURES}/mise-version"
 bash "${runtime}/scripts/install.sh"
 test "$(cat "${TEST_FIXTURES}/mise-version")" = 2026.12.10
+test ! -e "${legacy_launcher}"
 test "$(grep -c '^download https://mise.run$' "${TEST_LOG}")" = 1
 test "$(grep -c '^mise self-update ' "${TEST_LOG}")" = 1
 test "$(grep -c '^mise install --yes (' "${TEST_LOG}")" = 3
 test "$(grep -c '^smoke$' "${TEST_LOG}")" = 3
 test -z "$(ls -A "${TMPDIR}")"
 
-# 校验失败不能覆盖旧工具，也不能继续 smoke。
-for tool in multica autoteam; do
-  printf 'existing tool\n' > "${HOME}/.local/bin/${tool}"
-  if TEST_FAIL_CHECKSUM="${tool}" bash "${runtime}/scripts/install.sh"; then
-    printf 'Expected checksum failure for %s\n' "${tool}" >&2
-    exit 1
-  fi
-  test "$(cat "${HOME}/.local/bin/${tool}")" = 'existing tool'
-  test "$(grep -c '^smoke$' "${TEST_LOG}")" = 3
-done
+# 校验失败不能覆盖 Multica，也不能继续 smoke。
+printf 'existing tool\n' > "${HOME}/.local/bin/multica"
+if TEST_FAIL_CHECKSUM=multica bash "${runtime}/scripts/install.sh"; then
+  printf 'Expected checksum failure for multica\n' >&2
+  exit 1
+fi
+test "$(cat "${HOME}/.local/bin/multica")" = 'existing tool'
+test "$(grep -c '^smoke$' "${TEST_LOG}")" = 3
 
 # 已有备份时拒绝覆盖；依赖安装失败时不得继续执行 smoke。
 rm "${HOME}/.claude/CLAUDE.md"

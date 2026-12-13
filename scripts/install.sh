@@ -66,11 +66,7 @@ grep -F " ${archive}" checksums.txt | sha256sum --check -
 tar -xzf "${archive}" multica
 install -m 755 multica "${HOME}/.local/bin/multica"
 
-AUTOTEAM_LAUNCHER_REF=47edf2b69b85d3a229e579f7c8f89607a7d5174b
-AUTOTEAM_LAUNCHER_SHA256=c3d0e9fd5546cf189e9e7094b5134e65859f95adefd425521df86efa1eb30321
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/autoteam-ai/autoteam/${AUTOTEAM_LAUNCHER_REF}/skills/autoteam/bin/autoteam-launcher" -o autoteam
-printf '%s  autoteam\n' "${AUTOTEAM_LAUNCHER_SHA256}" | sha256sum --check -
-install -m 755 autoteam "${HOME}/.local/bin/autoteam"
+rm -f "${HOME}/.local/bin/autoteam"
 
 multica version
 mise exec -- bash "${SCRIPT_DIR}/../tests/smoke-agent-cli-launchers.sh"
