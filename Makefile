@@ -68,9 +68,6 @@ run:
 start:
 	$(COMPOSE) up -d --no-build --pull never --remove-orphans
 
-.PHONY: start-opencode
-start-opencode: restart-opencode
-
 .PHONY: restart-opencode
 restart-opencode:
 	$(COMPOSE) up -d opencode

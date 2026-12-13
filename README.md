@@ -6,7 +6,7 @@
 
 - `docker-compose.yml`：用共享 base 配置分别启动 `opencode`、`multica`，并提供 Docker-in-Docker service `docker`。
 - `Dockerfile`：只构建一个基础镜像，包含系统开发依赖、字体和论文输出工具链，仅复制 `entrypoint.sh`。
-- `devcontainer.json`：仅作为 VS Code 快速打开入口（指向 `opencode` service），不再使用 devcontainer features。
+- `devcontainer.json`：VS Code 快速打开入口，指向 Compose 的 `opencode` service。
 - `scripts/setup.sh`：检查手动配置的 `.env`，准备持久化 home 目录 `./data`。
 - `scripts/entrypoint.sh`：从 `/etc/skel` 补齐缺失的默认用户文件，然后执行容器命令。
 - `scripts/start.sh`：将团队工具配置与 Agent 指令链接到持久化 home，再执行应用命令。
@@ -22,7 +22,7 @@ CI 只发布主镜像：
 
 - `songhuangcn/devcontainer:latest` / `songhuangcn/devcontainer:commit-<short-sha>`
 
-`songhuangcn/devcontainer` 虽然保留原名称，但现在是纯 Docker 镜像，不依赖 devcontainer feature，包含 LaTeX/PDF、CJK 字体和 PDF 检查工具；Pandoc 等 mise 工具在启动后安装。
+`songhuangcn/devcontainer` 包含 LaTeX/PDF、CJK 字体和 PDF 检查工具。Pandoc 等 mise 工具在启动后安装。
 
 OpenCode 和 Multica 的应用容器默认使用 `Asia/Tokyo`（JST，UTC+9）与日语 locale `ja_JP.UTF-8`。镜像也保留 `en_US.UTF-8` 和 `zh_CN.UTF-8`，可通过 `LANG` 和 `LANGUAGE` 为单条命令切换语言。容器 locale 不会改变宿主机、浏览器或 Web 界面的语言设置。
 
@@ -36,8 +36,6 @@ mise、OpenCode、Claude、Codex、Node、Python、GitHub CLI、Docker CLI、Com
 docker --version
 docker compose version
 ```
-
-不再需要安装 `devcontainer` CLI。
 
 ## 团队成员本地接入
 
@@ -59,7 +57,7 @@ make start
 
 安装脚本通过工作区挂载路径 `/workspace/.devcontainer/scripts/install.sh` 执行。脚本准备用户配置链接、串行安装工具，并建立 Compose plugin 入口。Multica 和 Autoteam 启动器固定版本/提交，校验 SHA-256 后才替换已有文件。只想重装工具时，可用 `make install` 复用已有应用镜像，不需要先启动服务。
 
-`docker-compose.yml` 挂载工作区及整个 home（`./data`）。团队工具配置通过链接指向 `config/`，Git 身份统一由 `config/.gitconfig` 提供。Codex、Claude Code 和 OpenCode 的指令文件直接链接到 `agents/AGENTS.md`。通过这些链接编辑配置或指令会修改工作树。
+`docker-compose.yml` 挂载工作区及整个 home（`./data`）。团队工具配置通过链接指向 `config/`，Git 身份统一由 `config/.gitconfig` 提供。Codex、Claude Code 和 OpenCode 的指令文件直接链接到 `agents/AGENTS.md`。通过这些链接编辑配置或指令会修改工作树。`~/.codex/config.toml` 是用户配置，保存在持久化 home 中。
 
 创建配置链接前，同名的已有配置或指令会保留为 `.before-workspace-link`，Claude 的 `CLAUDE.md` 和 `skills` 使用 `.before-agents-link`。已有同名备份时启动会报错，保留两个文件供手动处理。默认用户文件从 `/etc/skel` 补齐。
 
@@ -129,13 +127,11 @@ Web 界面偏好保存在当前站点的浏览器本地存储中，不支持通�
 
 `config/mise.toml` 使用 mise 原生 `opencode` 别名安装 OpenCode `2.4.6`，使用 `github:larksuite/cli` 安装 `lark-cli 1.0.100`。两个工具都从各自的 GitHub Releases 获取预编译二进制。
 
-和 1.x 不同、影响这个仓库的几点：
-
-- **Web UI**：`opencode web` 没了，改由 `opencode serve` 同时提供 API 和 Web UI。`serve` 必须带密码，读 `OPENCODE_PASSWORD`，旧名 `OPENCODE_SERVER_PASSWORD` 仍然认；都没配时每次启动随机生成一个。Web UI 的页面本身不设防，打开后在自带的登录页里输密码；所有 API（包括 `/api/info`）都要 Basic Auth（用户名固定 `opencode`），原来的 `/global/health` 也不存在了，所以 compose 健康检查带着 `.env` 里的密码打 `/api/info`，k8s 探针继续用 `tcpSocket`。
-- **关掉常驻后台服务**：2.x 的 `opencode run`、TUI 等命令默认连一个常驻后台服务（`opencode serve --service`，监听 `127.0.0.1:49374`），找不到就拉起一个，靠 `~/.local/state/opencode/service.json` 发现彼此。这里两个应用容器共享同一个 home 和同一个 `opencode.db`，这套机制会出两个问题：compose 下各容器网络隔离，A 容器注册的 `127.0.0.1` 在 B 容器里连不上，B 会另起一个并覆盖注册文件，A 的服务发现自己被替换就退出，正在跑的 Multica 任务跟着断掉；后台服务启动时还会把库里「执行中但不属于自己」的会话当成崩溃遗留接着跑，而它分不出这些会话其实正在 `opencode` 容器的 `serve` 里跑着。所以 `config/opencode-service.json` 写了 `{"disabled": true}`，链接到 `~/.config/opencode/service.json`：每次 `opencode run`/TUI 都自带一个私有子进程服务器，进程模型和 1.x 一样，也不会去接管别的会话。代价是每次 `run` 多一次服务器启动（实测约 0.4 秒），且不能使用依赖共享后台服务的配对功能。此配置可写，但应保持后台服务禁用，避免共享 home 的服务发现冲突。
-- **会话数据**：2.x 和 1.x 共用 `~/.local/share/opencode/opencode.db`，首次启动会在后台把 1.x 的会话迁移到同一个库里的新表，旧表保留（本地 2.3G、511 个会话的库约 15 秒迁完，期间 Web UI 可用）。升级前先停容器再备份 `data/.local/share/opencode/opencode.db*`（包括 WAL 文件），回退时用得上。
-- **配置**：`config/opencode.jsonc` 使用原生 V2 的 `permissions`、`agents.title.model` 和 `policies`。定时任务默认启用。
-- **Multica**：内置的 OpenCode 2.x runtime 默认通过 ACP 启动会话，并通过 ACP 传入 Multica 管理的 MCP server，不向任务目录写入凭据。若使用 `opencode run` 模式，Multica 仍会拒绝带有这类 MCP server 的任务，以免把凭据写入可能被提交的工作目录。
+- **Web UI 和 API**由 `opencode serve` 提供。密码读取 `OPENCODE_PASSWORD`，也支持 `OPENCODE_SERVER_PASSWORD`。两者均未设置时，服务启动会生成随机密码。API 使用 Basic Auth，用户名为 `opencode`。Compose 健康检查使用 `.env` 中的密码请求 `/api/info`，k3s 使用 TCP 探针。
+- **后台服务**由 `config/opencode-service.json` 禁用。`opencode run` 和 TUI 各自启动私有子进程，避免两个应用容器共享 home 时发生服务发现和会话接管冲突。依赖共享后台服务的配对功能不可用。
+- **会话数据**保存在 `~/.local/share/opencode/opencode.db`。本地备份时先停止容器，再备份 `data/.local/share/opencode/opencode.db*`（含 WAL 文件）。
+- **定时任务**在 `config/opencode.jsonc` 中默认启用。
+- **Multica** 默认通过 ACP 启动 OpenCode 会话，并通过 ACP 传入 Multica 管理的 MCP server。带有此类 MCP server 的任务需要使用 ACP 入口，避免在任务目录写入凭据。
 
 ### Antigravity
 
@@ -189,7 +185,7 @@ make agent-cli.smoke  # 在 multica 容器内验证已安装的 agent CLI
 
 ## VS Code
 
-VS Code 可以继续通过 `devcontainer.json` 快速打开工作区。这个文件只引用同一份 `docker-compose.yml`，不再声明任何 feature 或 lifecycle 回调。
+VS Code 通过 `devcontainer.json` 引用同一份 `docker-compose.yml` 打开工作区。
 
 ## k3s 部署
 
@@ -198,7 +194,6 @@ VS Code 可以继续通过 `devcontainer.json` 快速打开工作区。这个文
 - 集群：`oracle-arm1`（2 节点 k3s，Traefik + cert-manager + Sealed Secrets 均为集群已有组件），namespace `devcontainer`；OpenCode 使用 `https://ai.hdgcs.com`。
 - 只有单一环境，不做 stg/prod 分层；所有部署配置都在 `deploy/`，入口是 `deploy/kustomization.yaml`。
 - 存储：`workspace-pvc`（15Gi）、`user-data-pvc`（20Gi，整个挂成 `/home/ubuntu`，包含运行时安装的工具）、`docker-data-pvc`（15Gi，供 dind sidecar 用）。三者都用 `local-path` storageClass 并通过 `nodeSelector` 固定调度到 `arm1`。`local-path` 不支持事后扩容；工具下载和安装缓存也占用 home 卷空间，需留意容量。
-- **待办（2026-09-20 之后）**：旧的 `home-data-pvc`（8Gi）在切到整挂 home 时原封不动留着当退路，新卷跑稳几周后从 `deploy/pvc.yaml` 删掉并 `kubectl delete pvc home-data-pvc`。顺带还有一个更早遗留的 `openclaw-data-pvc` 可以一起回收。
 - 配置：工具配置直接来自持久化仓库，通过与 Compose 相同的用户软链读写。`runtime-config` ConfigMap 仅供部署准备使用；其版本化名称写入应用 Pod 模板，确保新提交触发 rollout。
 - 运行时仓库：每次发布先通过临时 `runtime-setup` Pod，把指定提交检出到 `workspace-pvc` 中的 `/workspace/.devcontainer`；准备成功才更新应用 Deployment。普通 Pod 重建直接读取卷里的工作区，不拉 Git、不切提交。CI 使用本次提交的完整 SHA；手工部署默认使用本地 HEAD，也可以通过 `RUNTIME_REVISION` 指定已推送的完整 SHA。
 - 仓库更新：每次发布（包括重复部署同一 SHA）都以指定提交为准，覆盖已跟踪文件的在线改动，并清理运行目录内的未跟踪和忽略文件。清理前，如有文件改动，会把仓库备份到同一 PVC 上的 `/workspace/.devcontainer.backup.<随机后缀>/checkout`，路径见部署日志；旧 HEAD 通过 `refs/workspace/saved-heads/<完整 SHA>` 保留。备份不会自动清理，请按需回收空间。已有非仓库目录或不同来源的仓库不会被接管，其他工作区和数据卷不受清理影响。需要保留的修改应在独立 worktree 中提交并推送，由 CI 发布。
@@ -209,7 +204,7 @@ VS Code 可以继续通过 `devcontainer.json` 快速打开工作区。这个文
 - Multica 身份：`multica` 容器显式设置 `MULTICA_DAEMON_ID` 为原 `devcontainer.cloud` runtime 的 ID。官方以 daemon ID 作为 runtime 去重键；Pod 名变化或 CLI 升级后会更新原 runtime，不会注册成 `app-<hash>-<suffix>` 新机器。该 ID 不是凭据，不要随镜像升级修改。device name 不再单独设置——Pod 固定了 `hostname: devcontainer-cloud`（同 UTS namespace，opencode/multica 都生效），`MULTICA_DAEMON_DEVICE_NAME` 未配置时 daemon 会读容器 hostname 当默认值，跟着显示 `devcontainer-cloud`。
 - Docker-in-Docker：`dind` 是同 Pod 内的特权 sidecar，`opencode` 和 `multica` 容器通过 `DOCKER_HOST=tcp://localhost:2375` 连接（和 compose 里的 `tcp://docker:2375` 不同，这里是同一个 Pod）。
 - 探针：OpenCode 使用 `tcpSocket`，避免鉴权导致 HTTP 401。
-- 数据迁移：旧的 `home-data-pvc` 在迁移时全程只读保留。注意 `~/.local/share/lark-cli/master.key` 从来没有迁到集群，只在本地 `./data` 里有，要用 lark CLI 得单独上传。之后的更新走 CI。
+- 飞书 CLI：云端需要单独配置 `~/.local/share/lark-cli/master.key`，该密钥随各环境的 home 独立保存。
 
 手动操作（需要本地 `kubectl` 已指向该集群、并安装 `kubeseal`）：
 

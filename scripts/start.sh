@@ -5,8 +5,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
-config_files=(.gitconfig claude-settings.json codex-config.toml mise.toml opencode.jsonc opencode-service.json)
-config_targets=(.gitconfig .claude/settings.json .codex/config.toml .config/mise/config.toml .config/opencode/opencode.jsonc .config/opencode/service.json)
+config_files=(.gitconfig claude-settings.json mise.toml opencode.jsonc opencode-service.json)
+config_targets=(.gitconfig .claude/settings.json .config/mise/config.toml .config/opencode/opencode.jsonc .config/opencode/service.json)
 
 # 先检查完整来源，缺文件时不迁移任何已有配置。
 for file in "${config_files[@]}"; do
@@ -41,6 +41,12 @@ link_resource() {
 for index in "${!config_files[@]}"; do
   link_resource "${ROOT_DIR}/config/${config_files[index]}" "${HOME}/${config_targets[index]}"
 done
+
+# 只移除旧版启动脚本创建的 Codex 配置链接，包括源文件已删除的情况。
+codex_config="${HOME}/.codex/config.toml"
+if [ -L "${codex_config}" ] && [ "$(readlink -- "${codex_config}")" = "${ROOT_DIR}/config/codex-config.toml" ]; then
+  rm -- "${codex_config}"
+fi
 
 link_resource "${ROOT_DIR}/agents" "${HOME}/.agents"
 link_resource ../.agents/skills "${HOME}/.claude/skills" .before-agents-link

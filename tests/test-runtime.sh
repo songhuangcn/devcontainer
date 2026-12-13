@@ -110,6 +110,9 @@ test "$(cat "${HOME}/.config/mise/config.toml")" = 'legacy mise config'
 mv "${runtime}/config/opencode-service.saved" "${runtime}/config/opencode-service.json"
 
 bash "${runtime}/scripts/start.sh"
+test ! -e "${runtime}/config/codex-config.toml"
+test ! -e "${HOME}/.codex/config.toml"
+test ! -L "${HOME}/.codex/config.toml"
 test "$(readlink "${HOME}/.config/mise/config.toml")" = "${runtime}/config/mise.toml"
 test "$(cat "${HOME}/.config/mise/config.toml.before-workspace-link")" = 'legacy mise config'
 test "$(cat "${HOME}/.agents.before-workspace-link/AGENTS.md")" = 'legacy agents'
@@ -131,6 +134,8 @@ mkdir -p "${previous_home}/.cache" "${previous_home}/.claude" "${previous_home}/
   "${previous_home}/.config/opencode" "${previous_home}/.agents.before-workspace-link"
 ln -s "${runtime}/agents" "${previous_home}/.agents"
 ln -s ../.agents/skills "${previous_home}/.claude/skills"
+previous_codex_config="${previous_home}/.codex/config.toml"
+ln -s "${runtime}/config/codex-config.toml" "${previous_codex_config}"
 previous_instructions="${previous_home}/.cache/workspace-agent-instructions.md"
 printf 'cached instructions\n' > "${previous_instructions}"
 for index in "${!instruction_paths[@]}"; do
@@ -139,6 +144,8 @@ for index in "${!instruction_paths[@]}"; do
   printf 'previous %s\n' "${instruction_paths[index]}" > "${target}${backup_suffixes[index]}"
 done
 HOME="${previous_home}" bash "${runtime}/scripts/start.sh"
+test ! -e "${previous_codex_config}"
+test ! -L "${previous_codex_config}"
 for instructions in "${instruction_paths[@]}"; do
   test "$(readlink "${previous_home}/${instructions}")" = "${runtime}/agents/AGENTS.md"
 done
@@ -147,6 +154,8 @@ rm "${previous_instructions}"
 ln -sfT "${previous_instructions}" "${previous_home}/.codex/AGENTS.md"
 ln -sfT ../.agents/AGENTS.md "${previous_home}/.claude/CLAUDE.md"
 HOME="${previous_home}" bash "${runtime}/scripts/start.sh"
+test ! -e "${previous_codex_config}"
+test ! -L "${previous_codex_config}"
 for index in "${!instruction_paths[@]}"; do
   target="${previous_home}/${instruction_paths[index]}"
   test "$(readlink "${target}")" = "${runtime}/agents/AGENTS.md"
@@ -154,6 +163,19 @@ for index in "${!instruction_paths[@]}"; do
 done
 test -f "${previous_home}/.claude/skills/example/SKILL.md"
 test -d "${previous_home}/.agents.before-workspace-link"
+
+# Codex 配置由用户管理，保留普通文件和指向其他路径的链接。
+printf 'model = "custom"\n' > "${previous_codex_config}"
+HOME="${previous_home}" bash "${runtime}/scripts/start.sh"
+test -f "${previous_codex_config}"
+test ! -L "${previous_codex_config}"
+test "$(cat "${previous_codex_config}")" = 'model = "custom"'
+mv "${previous_codex_config}" "${previous_home}/custom-codex.toml"
+ln -s ../custom-codex.toml "${previous_codex_config}"
+HOME="${previous_home}" bash "${runtime}/scripts/start.sh"
+test "$(readlink "${previous_codex_config}")" = '../custom-codex.toml'
+test "$(cat "${previous_codex_config}")" = 'model = "custom"'
+
 bash "${runtime}/scripts/start.sh"
 cmp "${runtime}/agents/AGENTS.md" "${HOME}/.claude/CLAUDE.md"
 printf '\n# edited in home\n' >> "${HOME}/.config/mise/config.toml"
