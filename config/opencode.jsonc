@@ -1,14 +1,11 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["@anthonyhaussman/opencode-agy-auth@1.5.18"],
+  "plugins": ["@anthonyhaussman/opencode-agy-auth@1.5.26"],
   "permissions": [
     { "action": "*", "resource": "*", "effect": "allow" }
   ],
   "policies": [
-    { "action": "provider.use", "resource": "opencode", "effect": "deny" },
-    // 插件此版本也注册了旧的直连供应商；Google 登录仅通过官方 agy 运行时使用。
-    { "action": "provider.use", "resource": "google-agy", "effect": "deny" },
-    { "action": "integration.connect", "resource": "google-agy", "effect": "deny" }
+    { "action": "provider.use", "resource": "opencode", "effect": "deny" }
   ],
   // 用来给会话自动取名的模型，不设置的话会自己猜测 nano 等小模型，如果代理站没有，就会取名失败
   // 必须填代理站真实存在的模型；可用列表见 /models 接口

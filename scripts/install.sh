@@ -22,14 +22,23 @@ flock 9
 
 bash "${SCRIPT_DIR}/start.sh"
 
-if [ ! -x "${HOME}/.local/bin/mise" ]; then
-  curl -fsSL https://mise.run | sh
-fi
-
 # 从临时目录读取用户全局配置，避免当前项目的 mise 配置干扰安装。
 install_dir="$(mktemp -d)"
 trap 'rm -rf -- "${install_dir}"' EXIT
 cd "${install_dir}"
+
+# 此版本起，mise 的 opencode 别名从 GitHub Releases 安装 2.2+。
+mise_min_version=2026.12.4
+if [ ! -x "${HOME}/.local/bin/mise" ]; then
+  curl -fsSL --retry 3 https://mise.run | MISE_VERSION="${mise_min_version}" sh
+else
+  mise_version="$(mise --version)"
+  mise_version="${mise_version%% *}"
+  if [ "$(printf '%s\n' "${mise_min_version}" "${mise_version}" | sort -V | head -n 1)" != "${mise_min_version}" ]; then
+    mise self-update --yes --no-plugins "${mise_min_version}"
+  fi
+fi
+
 mise install --yes
 mise reshim
 mise exec -- python -m pip install --no-cache-dir \
@@ -39,14 +48,17 @@ mise exec -- python -m pip install --no-cache-dir \
   pypdf \
   pymupdf \
   pyyaml \
-  requests~=2.32.5 \
+  requests~=2.33.1 \
   'ruamel.yaml>=0.17' \
-  urllib3~=2.6.3
+  urllib3~=2.7.0
 
-ln -sf "$(mise which docker-compose)" "${HOME}/.docker/cli-plugins/docker-compose"
+compose_bin="$(mise which docker-compose)"
+buildx_bin="$(mise which buildx)"
+ln -sfnT -- "${compose_bin}" "${HOME}/.docker/cli-plugins/docker-compose"
+ln -sfnT -- "${buildx_bin}" "${HOME}/.docker/cli-plugins/docker-buildx"
 
 # 不在 mise registry 中的工具独立安装到用户默认 bin，校验后才替换已有文件。
-MULTICA_VERSION=0.13.0
+MULTICA_VERSION=0.15.0
 archive="multica-cli-${MULTICA_VERSION}-linux-$(dpkg --print-architecture).tar.gz"
 curl -fsSL --retry 3 "https://github.com/multica-ai/multica/releases/download/v${MULTICA_VERSION}/${archive}" -o "${archive}"
 curl -fsSL --retry 3 "https://github.com/multica-ai/multica/releases/download/v${MULTICA_VERSION}/checksums.txt" -o checksums.txt

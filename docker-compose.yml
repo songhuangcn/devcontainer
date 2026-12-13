@@ -56,7 +56,7 @@ services:
       retries: 3
       start_period: 15s
   docker:
-    image: docker:28-dind
+    image: docker:29-dind
     privileged: true
     environment:
       DOCKER_TLS_CERTDIR: ""

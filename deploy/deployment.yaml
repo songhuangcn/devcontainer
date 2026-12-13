@@ -154,7 +154,7 @@ spec:
       # Docker-in-Docker sidecar：与应用容器共享同一个 Pod network namespace，
       # opencode 和 multica 通过 DOCKER_HOST=tcp://localhost:2375 连接
       - name: dind
-        image: docker:28-dind
+        image: docker:29-dind
         securityContext:
           privileged: true
         env:
