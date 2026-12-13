@@ -3,6 +3,9 @@
 	smudge = git-lfs smudge -- %f
 	process = git-lfs filter-process
 	required = true
+[user]
+	name = Song Huang
+	email = hi@hdgcs.com
 [core]
 	editor = vim
 [color]
@@ -22,5 +25,3 @@
 [credential "https://gist.github.com"]
 	helper =
 	helper = !gh auth git-credential
-[include]
-	path = ~/.gitconfig.local
