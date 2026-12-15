@@ -23,7 +23,6 @@ for ((attempt = 0; attempt < 72; attempt++)); do
       k logs runtime-setup -c sync-runtime
       if [[ "${1:-}" == --apply ]]; then
         k apply -f "${manifest}" -l 'devcontainer.hdgcs.com/deploy-phase notin (namespace,setup,setup-input)'
-        k delete service app-ssh --ignore-not-found
         k rollout status deployment/app --timeout=20m
       fi
       exit 0 ;;

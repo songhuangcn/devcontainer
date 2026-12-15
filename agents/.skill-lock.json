@@ -77,14 +77,6 @@
       "pluginName": "academic-research-skills",
       "installedAt": "2026-05-16T08:32:32.767Z",
       "updatedAt": "2026-08-12T12:55:29.905Z"
-    },
-    "lark-suite": {
-      "source": "/tmp/lark-cli-suite-2136254905/.agents/skills/lark-suite",
-      "sourceType": "local",
-      "sourceUrl": "/tmp/lark-cli-suite-2136254905/.agents/skills/lark-suite",
-      "skillFolderHash": "e934b1d7ae54046a1b3d5e517865ade7024d36923b983dba8595d0004157fda0",
-      "installedAt": "2026-11-07T02:03:48.139Z",
-      "updatedAt": "2026-11-07T02:03:48.139Z"
     }
   },
   "dismissed": {}
