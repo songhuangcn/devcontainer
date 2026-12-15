@@ -11,7 +11,7 @@
 - `scripts/entrypoint.sh`：从 `/etc/skel` 补齐缺失的默认用户文件，然后执行容器命令。
 - `scripts/start.sh`：将团队工具配置与 Agent 指令链接到持久化 home，再执行应用命令。
 - `scripts/sync-runtime.sh`：发布前将持久化运行目录恢复为指定 Git 提交，清理前备份在线改动。
-- `scripts/install.sh`：容器启动后安装 mise、`config/mise.toml` 中的工具、Python 依赖、Multica 和 Autoteam 启动器。
+- `scripts/install.sh`：容器启动后安装 mise、`config/mise.toml` 中的工具、Python 依赖和 Multica CLI。
 - `tests/`：运行时回归、真实安装验证和 agent CLI 冒烟测试。
 - `config/`、`agents/`：团队工具配置、Agent 最小指令和 Skills。
 - `deploy/`：完整的 Kubernetes 部署配置，包括唯一的 `kustomization.yaml`。
@@ -26,7 +26,7 @@ CI 只发布主镜像：
 
 OpenCode 和 Multica 的应用容器默认使用 `Asia/Tokyo`（JST，UTC+9）与日语 locale `ja_JP.UTF-8`。镜像也保留 `en_US.UTF-8` 和 `zh_CN.UTF-8`，可通过 `LANG` 和 `LANGUAGE` 为单条命令切换语言。容器 locale 不会改变宿主机、浏览器或 Web 界面的语言设置。
 
-mise、OpenCode、Claude、Codex、Node、Python、GitHub CLI、Docker CLI、Compose plugin、Multica、Autoteam 等都由 `make setup` 安装到用户 home。配置、安装脚本和 skills 不进入镜像，修改它们无需重新构建基础镜像。
+mise、OpenCode、Claude、Codex、Node、Python、GitHub CLI、Docker CLI、Compose plugin 和 Multica 等都由 `make setup` 安装到用户 home。配置、安装脚本和 skills 不进入镜像，修改它们无需重新构建基础镜像。
 
 ## 前置依赖
 
@@ -57,7 +57,7 @@ make start
 
 `make setup` 要求 `.env` 已存在，不会生成或覆盖它。它预建 `./data`，在本地构建 OpenCode 和 Multica 共用的应用镜像，准备 Docker-in-Docker 镜像，再用一次性容器检查启动配置并安装工具。它不会启动常驻服务；成功后直接 `make start`，无需再构建、拉取镜像或安装工具。
 
-安装脚本通过工作区挂载路径 `/workspace/.devcontainer/scripts/install.sh` 执行。脚本准备用户配置链接、串行安装工具，并建立 Compose plugin 入口。Multica 和 Autoteam 启动器固定版本/提交，校验 SHA-256 后才替换已有文件。只想重装工具时，可用 `make install` 复用已有应用镜像，不需要先启动服务。
+安装脚本通过工作区挂载路径 `/workspace/.devcontainer/scripts/install.sh` 执行。脚本准备用户配置链接、串行安装工具，并建立 Compose plugin 入口。Multica CLI 固定版本，校验 SHA-256 后才替换已有文件。只想重装工具时，可用 `make install` 复用已有应用镜像，不需要先启动服务。
 
 `docker-compose.yml` 挂载工作区及整个 home（`./data`）。团队工具配置通过链接指向 `config/`，Git 身份统一由 `config/.gitconfig` 提供。Codex、Claude Code 和 OpenCode 的指令文件直接链接到 `agents/AGENTS.md`。通过这些链接编辑配置或指令会修改工作树。
 
@@ -65,7 +65,7 @@ make start
 
 编辑器若通过替换文件保存，应直接编辑仓库路径或软链的真实路径，避免把用户路径的软链替换成独立文件。
 
-mise、Multica 和 Autoteam 启动器安装在 `~/.local/bin`。安装脚本会将持久化 home 中的 mise 升级至至少 `2026.12.4`，并使用 mise 默认的用户数据、缓存和状态目录。Docker Compose 和 Buildx 从 `~/.docker/cli-plugins/` 链接到 mise 安装的二进制。工具和链接随 home 持久化。
+mise 和 Multica CLI 安装在 `~/.local/bin`。安装脚本会将持久化 home 中的 mise 升级至至少 `2026.12.4`，并使用 mise 默认的用户数据、缓存和状态目录。Docker Compose 和 Buildx 从 `~/.docker/cli-plugins/` 链接到 mise 安装的二进制。工具和链接随 home 持久化。
 
 OpenCode 和 Multica 服务通过 login shell 执行 `mise exec -- …`，使用真实工具路径而不是 mise shim；`make bash` 也会进入 `opencode` 容器的 mise 工具环境。其他 shell 可运行 `mise exec -- <命令>`，或自行在 `~/.bashrc` 配置 `eval "$(mise activate bash)"`；安装脚本不会修改用户 shell 配置。
 

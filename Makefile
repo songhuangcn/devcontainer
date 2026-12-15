@@ -5,7 +5,6 @@ INSTALL_TOOLS = $(COMPOSE) run --rm --no-deps --pull never -T opencode bash /wor
 SHELL = /bin/bash
 .SHELLFLAGS = -eu -o pipefail -c
 
-# .github/workflows/autoteam.yml 在 PR 上只调 `make check`，合并后调 `make deploy`（autoteam 的成员仓库约定）。
 SHELLCHECK_IMAGE = koalaman/shellcheck:v0.10.0
 HADOLINT_IMAGE = hadolint/hadolint:v2.12.0
 
@@ -27,10 +26,6 @@ check: ## 脚本/Dockerfile 检查、Compose/Kustomize 校验、运行时脚本�
 		IMAGE_NAME=workspace-devcontainer-check IMAGE_TAG=local $(MAKE) test; \
 	fi
 	$(MAKE) deploy.config > /dev/null
-
-.PHONY: deploy
-deploy: ## 等本次提交的主镜像构建与部署成功
-	bash scripts/wait-build.sh "$$(git rev-parse HEAD)"
 
 .PHONY: setup
 setup: prepare-local ## 构建应用镜像、准备 Docker 镜像并安装工具，不启动服务
