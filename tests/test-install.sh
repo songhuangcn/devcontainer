@@ -20,28 +20,28 @@ assert_version() {
 }
 
 # 先装与持久化 home 相同的旧版，再让正常入口执行迁移。
-curl -fsSL --retry 3 https://mise.run | MISE_VERSION=2026.12.4 sh
-assert_version '2026\.12\.4' mise --version
-bash "${ROOT_DIR}/scripts/install.sh"
+curl -fsSL --retry 3 https://mise.run | MISE_VERSION=2026.12.6 sh
 assert_version '2026\.12\.6' mise --version
+bash "${ROOT_DIR}/scripts/install.sh"
+assert_version '2026\.12\.7' mise --version
 
 assert_version '24\.[0-9]+\.[0-9]+' mise exec -- node --version
 assert_version '3\.14\.[0-9]+' mise exec -- python --version
 assert_version '2\.5\.1' mise exec -- opencode --version
-assert_version '0\.175\.0' mise exec -- codex --version
-assert_version '2\.1\.341' mise exec -- claude --version
-assert_version '1\.5\.28' mise exec -- agy --version
+assert_version '0\.177\.3' mise exec -- codex --version
+assert_version '2\.1\.346' mise exec -- claude --version
+assert_version '1\.5\.29' mise exec -- agy --version
 assert_version '2\.106\.[0-9]+' mise exec -- gh --version
 assert_version '29\.9\.[0-9]+' mise exec -- docker --version
 assert_version '5\.7\.[0-9]+' mise exec -- docker compose version
 assert_version '0\.39\.1' mise exec -- docker buildx version
 assert_version '1\.32\.[0-9]+' mise exec -- kubectl version --client
-assert_version '0\.13\.13' mise exec -- uv --version
+assert_version '0\.13\.15' mise exec -- uv --version
 assert_version '16\.0\.[0-9]+' mise exec -- rg --version
-assert_version '1\.0\.100' mise exec -- lark-cli --version
+assert_version '1\.0\.101' mise exec -- lark-cli --version
 assert_version '3\.14(\.[0-9]+)?' mise exec -- pandoc --version
 assert_version '0\.17\.0' mise exec -- tectonic --version
-assert_version '0\.15\.0' "${HOME}/.local/bin/multica" version
+assert_version '0\.16\.0' "${HOME}/.local/bin/multica" version
 
 for plugin in docker-compose docker-buildx; do
   test -L "${HOME}/.docker/cli-plugins/${plugin}"

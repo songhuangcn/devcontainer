@@ -63,7 +63,7 @@ make start
 
 编辑器若通过替换文件保存，应直接编辑仓库路径或软链的真实路径，避免把用户路径的软链替换成独立文件。
 
-mise 和 Multica CLI 安装在 `~/.local/bin`。安装脚本会将持久化 home 中的 mise 升级至至少 `2026.12.6`，并使用 mise 默认的用户数据、缓存和状态目录。Docker Compose 和 Buildx 从 `~/.docker/cli-plugins/` 链接到 mise 安装的二进制。工具和链接随 home 持久化。
+mise 和 Multica CLI 安装在 `~/.local/bin`。安装脚本会将持久化 home 中的 mise 升级至至少 `2026.12.7`，并使用 mise 默认的用户数据、缓存和状态目录。Docker Compose 和 Buildx 从 `~/.docker/cli-plugins/` 链接到 mise 安装的二进制。工具和链接随 home 持久化。
 
 OpenCode 和 Multica 服务通过 login shell 执行 `mise exec -- …`，使用真实工具路径而不是 mise shim；`make bash` 也会进入 `opencode` 容器的 mise 工具环境。其他 shell 可运行 `mise exec -- <命令>`，或自行在 `~/.bashrc` 配置 `eval "$(mise activate bash)"`；安装脚本不会修改用户 shell 配置。
 
@@ -125,7 +125,7 @@ Web 界面偏好保存在当前站点的浏览器本地存储中，不支持通�
 
 也可以在已打开的 OpenCode Web 页面的开发者工具 Console 中执行 `config/opencode-web-settings.js` 的完整内容，一次性合并这三个选项并刷新页面，保留其他偏好。脚本使用 V2.5.1 的客户端存储格式。不同域名、浏览器或浏览器配置文件需要分别设置，升级客户端后应先核对存储格式。
 
-`config/mise.toml` 使用 mise 原生 `opencode` 别名安装 OpenCode `2.5.1`，使用 `github:larksuite/cli` 安装 `lark-cli 1.0.100`。两个工具都从各自的 GitHub Releases 获取预编译二进制。
+`config/mise.toml` 使用 mise 原生 `opencode` 别名安装 OpenCode `2.5.1`，使用 `github:larksuite/cli` 安装 `lark-cli 1.0.101`。两个工具都从各自的 GitHub Releases 获取预编译二进制。
 
 - **Web UI 和 API**由 `opencode serve` 提供。密码读取 `OPENCODE_PASSWORD`，也支持 `OPENCODE_SERVER_PASSWORD`。两者均未设置时，服务启动会生成随机密码。API 使用 Basic Auth，用户名为 `opencode`。Compose 健康检查使用 `.env` 中的密码请求 `/api/info`，k3s 使用 TCP 探针。
 - **后台服务**由 `config/opencode-service.json` 禁用。`opencode run` 和 TUI 各自启动私有子进程，避免两个应用容器共享 home 时发生服务发现和会话接管冲突。依赖共享后台服务的配对功能不可用。
@@ -149,7 +149,7 @@ docker compose exec opencode bash -lc 'exec mise exec -- agy acp --login'
 
 ## Multica daemon
 
-`install.sh` 从 Multica 官方 release 安装 CLI `0.15.0`，并使用 `checksums.txt` 校验下载。后台升级只用于临时验证，重新部署会恢复仓库锁定的版本。Daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
+`install.sh` 从 Multica 官方 release 安装 CLI `0.16.0`，并使用 `checksums.txt` 校验下载。后台升级只用于临时验证，重新部署会恢复仓库锁定的版本。Daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
 
 登录态保存在 `./data/.multica`，任务目录保存在 `./data/multica_workspaces`。Daemon 入口在登录前检查已传入的 ID 是否为 UUID。常用命令：
 
