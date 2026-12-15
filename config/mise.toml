@@ -1,10 +1,10 @@
 [tools]
 node = "24"
 python = "3.14"
-opencode = "2.4.6"
+opencode = "2.5.1"
 codex = "0.175.0"
-claude = "2.1.340"
-agy = "1.5.27"
+claude = "2.1.341"
+agy = "1.5.28"
 gh = "2.106"
 docker-cli = "29.9"
 docker-compose = "5.7"

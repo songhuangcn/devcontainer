@@ -237,7 +237,7 @@ printf 'mise %s (%s)\n' "$*" "${PWD}" >> "${TEST_LOG}"
 case "$1" in
   --version) printf '%s linux-test\n' "$(cat "${TEST_FIXTURES}/mise-version")" ;;
   self-update)
-    test "$*" = 'self-update --yes --no-plugins 2026.12.4'
+    test "$*" = 'self-update --yes --no-plugins 2026.12.6'
     printf '%s\n' "$4" > "${TEST_FIXTURES}/mise-version"
     ;;
   which) printf '%s/%s\n' "${TEST_BIN}" "$2" ;;
@@ -295,7 +295,7 @@ test ! -e "${TEST_LOG}"
 legacy_launcher="${HOME}/.local/bin/autoteam"
 OPENCODE_SERVER_PASSWORD=test-password MULTICA_TOKEN=test-token bash "${runtime}/scripts/install.sh" --local-setup
 test -x "${HOME}/.local/bin/mise"
-test "$(cat "${TEST_FIXTURES}/mise-version")" = 2026.12.4
+test "$(cat "${TEST_FIXTURES}/mise-version")" = 2026.12.6
 test -x "${HOME}/.local/bin/multica"
 test ! -e "${legacy_launcher}"
 test "$(readlink "${HOME}/.docker/cli-plugins/docker-compose")" = "${TEST_BIN}/docker-compose"
@@ -306,11 +306,11 @@ test -f "${HOME}/.claude/CLAUDE.md.before-agents-link"
 test -f "${HOME}/.claude/skills.before-agents-link/legacy/SKILL.md"
 
 # 从持久化 home 中的旧版 mise 升级，已有更新版本时保留它。
-printf '2026.12.3\n' > "${TEST_FIXTURES}/mise-version"
+printf '2026.12.4\n' > "${TEST_FIXTURES}/mise-version"
 printf '#!/bin/sh\nexit 0\n' > "${legacy_launcher}"
 chmod +x "${legacy_launcher}"
 env -u MULTICA_TOKEN TEST_AUTHENTICATED=1 OPENCODE_SERVER_PASSWORD=test-password bash "${runtime}/scripts/install.sh" --local-setup
-test "$(cat "${TEST_FIXTURES}/mise-version")" = 2026.12.4
+test "$(cat "${TEST_FIXTURES}/mise-version")" = 2026.12.6
 test ! -e "${legacy_launcher}"
 printf '2026.12.10\n' > "${TEST_FIXTURES}/mise-version"
 bash "${runtime}/scripts/install.sh"

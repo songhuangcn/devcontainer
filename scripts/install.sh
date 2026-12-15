@@ -27,8 +27,8 @@ install_dir="$(mktemp -d)"
 trap 'rm -rf -- "${install_dir}"' EXIT
 cd "${install_dir}"
 
-# 此版本起，mise 的 opencode 别名从 GitHub Releases 安装 2.2+。
-mise_min_version=2026.12.4
+# mise 的 opencode 别名从 GitHub Releases 安装 2.2+。
+mise_min_version=2026.12.6
 if [ ! -x "${HOME}/.local/bin/mise" ]; then
   curl -fsSL --retry 3 https://mise.run | MISE_VERSION="${mise_min_version}" sh
 else
