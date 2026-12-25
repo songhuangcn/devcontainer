@@ -28,7 +28,7 @@ trap 'rm -rf -- "${install_dir}"' EXIT
 cd "${install_dir}"
 
 # mise 的 opencode 别名从 GitHub Releases 安装 2.2+。
-mise_min_version=2026.12.7
+mise_min_version=2026.12.11
 if [ ! -x "${HOME}/.local/bin/mise" ]; then
   curl -fsSL --retry 3 https://mise.run | MISE_VERSION="${mise_min_version}" sh
 else
@@ -58,7 +58,7 @@ ln -sfnT -- "${compose_bin}" "${HOME}/.docker/cli-plugins/docker-compose"
 ln -sfnT -- "${buildx_bin}" "${HOME}/.docker/cli-plugins/docker-buildx"
 
 # 不在 mise registry 中的工具独立安装到用户默认 bin，校验后才替换已有文件。
-MULTICA_VERSION=0.16.0
+MULTICA_VERSION=0.17.4
 archive="multica-cli-${MULTICA_VERSION}-linux-$(dpkg --print-architecture).tar.gz"
 curl -fsSL --retry 3 "https://github.com/multica-ai/multica/releases/download/v${MULTICA_VERSION}/${archive}" -o "${archive}"
 curl -fsSL --retry 3 "https://github.com/multica-ai/multica/releases/download/v${MULTICA_VERSION}/checksums.txt" -o checksums.txt
