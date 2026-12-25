@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["@anthonyhaussman/opencode-agy-auth@1.5.29"],
+  "plugins": ["@anthonyhaussman/opencode-agy-auth@1.5.32"],
   "permissions": [
     { "action": "*", "resource": "*", "effect": "allow" }
   ],

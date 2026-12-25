@@ -9,18 +9,26 @@
     return value;
   }
 
-  // OpenCode V2.5.1 的 Web 存储键；升级后应先核对客户端实现。
-  const settings = readObject("settings.v3");
-  const language = readObject("opencode.global.dat:language");
+  const prefix = "opencode.global.dat:";
+  const key = prefix + "settings.v3";
+  // 与 2.6.3 一致，仅在新键不存在时从 2.5.1 的偏好迁移。
+  const settings = readObject(localStorage.getItem(key) === null ? "settings.v3" : key);
+  const language = readObject(prefix + "language");
+  const layout = readObject(prefix + "layout");
   settings.general = { ...settings.general, showCustomAgents: true };
-  settings.appearance = {
-    ...settings.appearance,
-    tabLayout: "inbox",
-    sidebarOpen: true,
+  settings.navigation = {
+    ...settings.navigation,
+    enabled: true,
+    mode: "sessions",
+    groupBy: "status",
+    rowDetails: "detailed",
+    rowActions: ["archive"],
   };
+  layout.sidebar = { ...layout.sidebar, opened: true };
   language.locale = "en";
 
-  localStorage.setItem("settings.v3", JSON.stringify(settings));
-  localStorage.setItem("opencode.global.dat:language", JSON.stringify(language));
+  localStorage.setItem(key, JSON.stringify(settings));
+  localStorage.setItem(prefix + "language", JSON.stringify(language));
+  localStorage.setItem(prefix + "layout", JSON.stringify(layout));
   location.reload();
 })();
