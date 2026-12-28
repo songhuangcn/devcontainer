@@ -63,7 +63,11 @@ make start
 
 编辑器若通过替换文件保存，应直接编辑仓库路径或软链的真实路径，避免把用户路径的软链替换成独立文件。
 
-mise 和 Multica CLI 安装在 `~/.local/bin`。安装脚本会将持久化 home 中的 mise 升级至至少 `2026.12.11`，并使用 mise 默认的用户数据、缓存和状态目录。Docker Compose 和 Buildx 从 `~/.docker/cli-plugins/` 链接到 mise 安装的二进制。工具和链接随 home 持久化。
+mise 和 Multica CLI 安装在 `~/.local/bin`。安装脚本会将持久化 home 中的 mise 升级至至少 `2026.12.17`，并使用 mise 默认的用户数据、缓存和状态目录。Docker Compose 和 Buildx 从 `~/.docker/cli-plugins/` 链接到 mise 安装的二进制。工具和链接随 home 持久化。
+
+前往共用容器中的其他项目时，首次运行脚本或 make 前请先审查项目 mise 配置，再在项目目录执行 `mise trust`。设置 `CI=false` 也需要显式信任。
+
+Agent 版本为 Codex `0.180.0`、Claude Code `2.1.358`（默认 Opus/Sonnet 5.6，需端点支持）。Antigravity CLI 与 `@anthonyhaussman/opencode-agy-auth` 均为 `1.6.4`。
 
 uv 0.14.0 不再接受全局 `--isolated` 和 `--native-tls`。带内联依赖的脚本在 `UV_LOCKED=1` 或 `UV_FROZEN=1` 下运行前需先执行 `uv lock --script 脚本路径`。
 
@@ -119,17 +123,17 @@ make build
 
 `config/opencode.jsonc` 使用 V2 配置格式：允许工具操作、禁用 `opencode` 模型供应商，并通过 `agents.title.model` 指定会话标题模型。标题模型必须在所用供应商中真实可用。
 
-使用支持 JSPI 的浏览器访问 Web，输入服务密码重新登录，旧配对 Cookie 已失效。内嵌 PDF 和 Office 预览受限。刷新前请保存未提交的回答。
+使用 Safari 或 iOS 17.4+、Firefox 112+、Chrome 或 Edge 114+ 访问 Web，输入服务密码重新登录，旧配对 Cookie 已失效。内嵌 PDF 和 Office 预览受限。刷新前请保存未提交的回答。
 
 Web 界面偏好保存在当前站点的浏览器本地存储中，不支持通过 `opencode.jsonc` 或容器挂载设置。在 Web 的 Settings 中设置：
 
 - **Show agent**：开启。
-- **Navigation**：选择 **Sidebar**，显示会话列表并按状态分组。
+- **Navigation**：选择 **Sidebar**，显示会话列表，按状态分组并按最近活动排序（`sidebarSort: "recent"`，`rowActions: ["hideUntilReply"]`）。
 - **Language**：选择 **English**，不跟随浏览器语言。
 
-也可以在已打开的 OpenCode Web 页面的开发者工具 Console 中执行 `config/opencode-web-settings.js` 的完整内容，一次性合并这三个选项并刷新页面，保留其他偏好。脚本使用 V2.6.3 的客户端存储格式。不同域名、浏览器或浏览器配置文件需要分别设置，升级客户端后应先核对存储格式。
+也可以在已打开的 OpenCode Web 页面的开发者工具 Console 中执行 `config/opencode-web-settings.js` 的完整内容，一次性合并这三个选项并刷新页面，保留其他偏好。脚本使用 V2.6.7 的客户端存储格式。不同域名、浏览器或浏览器配置文件需要分别设置，升级客户端后应先核对存储格式。
 
-`config/mise.toml` 使用 mise 原生 `opencode` 别名安装 OpenCode `2.6.3`，使用 `github:larksuite/cli` 安装 `lark-cli 1.0.101`。两个工具都从各自的 GitHub Releases 获取预编译二进制。
+`config/mise.toml` 使用 mise 原生 `opencode` 别名安装 OpenCode `2.6.7`，使用 `github:larksuite/cli` 安装 `lark-cli 1.0.102`。两个工具都从各自的 GitHub Releases 获取预编译二进制。
 
 - **Web UI 和 API**由 `opencode serve` 提供。密码读取 `OPENCODE_PASSWORD`，也支持 `OPENCODE_SERVER_PASSWORD`。两者均未设置时，服务启动会生成随机密码。API 使用 Basic Auth，用户名为 `opencode`。Compose 健康检查使用 `.env` 中的密码请求 `/api/info`，k3s 使用 TCP 探针。
 - **后台服务**由 `config/opencode-service.json` 禁用。`opencode run` 和 TUI 各自启动私有子进程，避免两个应用容器共享 home 时发生服务发现和会话接管冲突。依赖共享后台服务的配对功能不可用。
@@ -153,9 +157,9 @@ docker compose exec opencode bash -lc 'exec mise exec -- agy login'
 
 ## Multica daemon
 
-使用内置 Antigravity 前，核对托管 MCP 服务名与全局、工作目录中的 MCP 配置。重名会阻止任务启动，遇到冲突请暂停升级并保留原配置。
+使用内置 Antigravity 前，核对托管 MCP 服务名与全局、工作目录中的 MCP 配置。本地配置与用户托管 MCP 同名时，Multica 0.18.0 发出告警并沿用本地项。与平台注入的 MCP 同名时会阻止启动，请保留原配置并协调解决冲突。
 
-`install.sh` 从 Multica 官方 release 安装 CLI `0.17.4`，并使用 `checksums.txt` 校验下载。后台升级只用于临时验证，重新部署会恢复仓库锁定的版本。Daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
+`install.sh` 从 Multica 官方 release 安装 CLI `0.18.0`，并使用 `checksums.txt` 校验下载。后台升级只用于临时验证，重新部署会恢复仓库锁定的版本。Daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
 
 登录态保存在 `./data/.multica`，任务目录保存在 `./data/multica_workspaces`。Daemon 入口在登录前检查已传入的 ID 是否为 UUID。常用命令：
 

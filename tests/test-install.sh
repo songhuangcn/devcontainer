@@ -19,18 +19,18 @@ assert_version() {
   fi
 }
 
-# 先装与持久化 home 相同的旧版，再让正常入口执行迁移。
-curl -fsSL --retry 3 https://mise.run | MISE_VERSION=2026.12.7 sh
-assert_version '2026\.12\.7' mise --version
-bash "${ROOT_DIR}/scripts/install.sh"
+# 先装上一版 mise，再让正常入口执行迁移。
+curl -fsSL --retry 3 https://mise.run | MISE_VERSION=2026.12.11 sh
 assert_version '2026\.12\.11' mise --version
+bash "${ROOT_DIR}/scripts/install.sh"
+assert_version '2026\.12\.17' mise --version
 
 assert_version '24\.[0-9]+\.[0-9]+' mise exec -- node --version
 assert_version '3\.14\.[0-9]+' mise exec -- python --version
-assert_version '2\.6\.3' mise exec -- opencode --version
-assert_version '0\.179\.0' mise exec -- codex --version
-assert_version '2\.1\.346' mise exec -- claude --version
-assert_version '1\.5\.32' mise exec -- agy --version
+assert_version '2\.6\.7' mise exec -- opencode --version
+assert_version '0\.180\.0' mise exec -- codex --version
+assert_version '2\.1\.358' mise exec -- claude --version
+assert_version '1\.6\.4' mise exec -- agy --version
 assert_version '2\.107\.[0-9]+' mise exec -- gh --version
 assert_version '29\.9\.[0-9]+' mise exec -- docker --version
 assert_version '5\.7\.[0-9]+' mise exec -- docker compose version
@@ -38,10 +38,10 @@ assert_version '0\.39\.1' mise exec -- docker buildx version
 assert_version '1\.32\.[0-9]+' mise exec -- kubectl version --client
 assert_version '0\.14\.0' mise exec -- uv --version
 assert_version '16\.0\.[0-9]+' mise exec -- rg --version
-assert_version '1\.0\.101' mise exec -- lark-cli --version
+assert_version '1\.0\.102' mise exec -- lark-cli --version
 assert_version '3\.14(\.[0-9]+)?' mise exec -- pandoc --version
 assert_version '0\.17\.0' mise exec -- tectonic --version
-assert_version '0\.17\.4' "${HOME}/.local/bin/multica" version
+assert_version '0\.18\.0' "${HOME}/.local/bin/multica" version
 
 for plugin in docker-compose docker-buildx; do
   test -L "${HOME}/.docker/cli-plugins/${plugin}"
@@ -90,11 +90,11 @@ const assert = require("node:assert/strict");
 const source = require("node:fs").readFileSync(process.argv[2], "utf8");
 const apply = new Function("localStorage", "location", source);
 const prefix = "opencode.global.dat:";
-for (const legacy of [false, true]) {
+for (const legacy of [null, "settings.v3", prefix + "settings.v3"]) {
   const data = new Map();
   const storage = { getItem: k => data.get(k) ?? null, setItem: (k,v) => data.set(k,v) };
   const read = k => JSON.parse(data.get(prefix + k));
-  if (legacy) data.set("settings.v3", '{"appearance":{"tabLayout":"inbox","fontSize":17}}');
+  if (legacy) data.set(legacy, '{"navigation":{"rowActions":["archive"]},"appearance":{"tabLayout":"inbox","fontSize":17}}');
   let reloads = 0;
   for (let i = 0; i < 2; i++) {
     apply(storage, {reload: () => reloads++});
@@ -102,6 +102,9 @@ for (const legacy of [false, true]) {
     assert.equal(settings.appearance?.fontSize, i ? 19 : legacy ? 17 : undefined);
     assert.equal(settings.general.showCustomAgents, true);
     assert.equal(settings.navigation.mode, "sessions");
+    assert.equal(settings.navigation.groupBy, "status");
+    assert.equal(settings.navigation.sidebarSort, "recent");
+    assert.deepEqual(settings.navigation.rowActions, ["hideUntilReply"]);
     assert.equal(read("layout").sidebar.opened, true);
     assert.equal(read("language").locale, "en");
     settings.appearance = {fontSize: 19};
