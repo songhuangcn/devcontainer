@@ -41,7 +41,7 @@ assert_version '16\.0\.[0-9]+' mise exec -- rg --version
 assert_version '1\.0\.102' mise exec -- lark-cli --version
 assert_version '3\.14(\.[0-9]+)?' mise exec -- pandoc --version
 assert_version '0\.17\.0' mise exec -- tectonic --version
-assert_version '0\.18\.0' "${HOME}/.local/bin/multica" version
+assert_version '0\.19\.0' "${HOME}/.local/bin/multica" version
 
 for plugin in docker-compose docker-buildx; do
   test -L "${HOME}/.docker/cli-plugins/${plugin}"

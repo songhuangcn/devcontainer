@@ -58,7 +58,7 @@ ln -sfnT -- "${compose_bin}" "${HOME}/.docker/cli-plugins/docker-compose"
 ln -sfnT -- "${buildx_bin}" "${HOME}/.docker/cli-plugins/docker-buildx"
 
 # 不在 mise registry 中的工具独立安装到用户默认 bin，校验后才替换已有文件。
-MULTICA_VERSION=0.18.0
+MULTICA_VERSION=0.19.0
 archive="multica-cli-${MULTICA_VERSION}-linux-$(dpkg --print-architecture).tar.gz"
 curl -fsSL --retry 3 "https://github.com/multica-ai/multica/releases/download/v${MULTICA_VERSION}/${archive}" -o "${archive}"
 curl -fsSL --retry 3 "https://github.com/multica-ai/multica/releases/download/v${MULTICA_VERSION}/checksums.txt" -o checksums.txt

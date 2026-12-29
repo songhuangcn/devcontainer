@@ -226,7 +226,7 @@ printf '%s\n' "${MISE_VERSION}" > "${TEST_FIXTURES}/mise-version"
 INSTALLER
     ;;
   */multica-cli-*.tar.gz) cp "${TEST_FIXTURES}/multica.tar.gz" "${output}" ;;
-  */checksums.txt) printf '%064d  multica-cli-0.18.0-linux-%s.tar.gz\n' 0 "$(dpkg --print-architecture)" > "${output}" ;;
+  */checksums.txt) printf '%064d  multica-cli-0.19.0-linux-%s.tar.gz\n' 0 "$(dpkg --print-architecture)" > "${output}" ;;
   *) exit 1 ;;
 esac
 SH
@@ -269,7 +269,7 @@ cat > "${TEST_FIXTURES}/multica" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 case "$1" in
-  version) printf 'multica version 0.18.0\n' ;;
+  version) printf 'multica version 0.19.0\n' ;;
   auth) test "${TEST_AUTHENTICATED:-0}" = 1 ;;
   login) printf 'login\n' >> "${TEST_LOG}" ;;
   daemon) printf 'daemon\n' >> "${TEST_LOG}" ;;

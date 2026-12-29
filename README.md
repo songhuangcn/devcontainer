@@ -157,9 +157,9 @@ docker compose exec opencode bash -lc 'exec mise exec -- agy login'
 
 ## Multica daemon
 
-使用内置 Antigravity 前，核对托管 MCP 服务名与全局、工作目录中的 MCP 配置。本地配置与用户托管 MCP 同名时，Multica 0.18.0 发出告警并沿用本地项。与平台注入的 MCP 同名时会阻止启动，请保留原配置并协调解决冲突。
+使用内置 Antigravity 前，核对托管 MCP 服务名与全局、工作目录中的 MCP 配置。本地配置与用户托管 MCP 同名时，Multica 0.19.0 发出告警并沿用本地项。与平台注入的 MCP 同名时会阻止启动，请保留原配置并协调解决冲突。
 
-`install.sh` 从 Multica 官方 release 安装 CLI `0.18.0`，并使用 `checksums.txt` 校验下载。后台升级只用于临时验证，重新部署会恢复仓库锁定的版本。Daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
+`install.sh` 从 Multica 官方 release 安装 CLI `0.19.0`，并使用 `checksums.txt` 校验下载。后台升级只用于临时验证，重新部署会恢复仓库锁定的版本。Daemon 在独立的 `multica` service 中以前台模式运行。首次 `make start` 时，如果持久化目录中还没有登录态，会使用 `.env` 中的 `MULTICA_TOKEN` 自动登录。
 
 登录态保存在 `./data/.multica`，任务目录保存在 `./data/multica_workspaces`。Daemon 入口在登录前检查已传入的 ID 是否为 UUID。常用命令：
 
