@@ -11,7 +11,7 @@
 
   const prefix = "opencode.global.dat:";
   const key = prefix + "settings.v3";
-  // 与 2.6.3 一致，仅在新键不存在时从 2.5.1 的偏好迁移。
+  // 与 2.6.7 一致，仅在新键不存在时从 2.5.1 的偏好迁移。
   const settings = readObject(localStorage.getItem(key) === null ? "settings.v3" : key);
   const language = readObject(prefix + "language");
   const layout = readObject(prefix + "layout");
@@ -22,7 +22,8 @@
     mode: "sessions",
     groupBy: "status",
     rowDetails: "detailed",
-    rowActions: ["archive"],
+    sidebarSort: "recent",
+    rowActions: ["hideUntilReply"],
   };
   layout.sidebar = { ...layout.sidebar, opened: true };
   language.locale = "en";
